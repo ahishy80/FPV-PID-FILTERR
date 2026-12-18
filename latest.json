@@ -1,0 +1,11 @@
+{
+  "versionCode": 10,
+  "versionName": "1.9",
+  "apk": "https://raw.githubusercontent.com/ahishy80/FPV-PID-FILTERR/main/FilterPilot-1.9.apk",
+  "sha256": "a07174a0bb35889daf6d6419e667711f80e201d044cf7d679671998d4ca78e8e",
+  "sizeMB": 12.8,
+  "notes": [
+    "בדיקה: העדכון הזה הגיע דרך האינטרנט, בלי כבל",
+    "כל ההגדרות, הרחפנים והגיבויים נשמרו"
+  ]
+}
