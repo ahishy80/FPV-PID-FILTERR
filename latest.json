@@ -1,11 +1,12 @@
 {
-  "versionCode": 10,
-  "versionName": "1.9",
-  "apk": "https://raw.githubusercontent.com/ahishy80/FPV-PID-FILTERR/main/FilterPilot-1.9.apk",
-  "sha256": "a07174a0bb35889daf6d6419e667711f80e201d044cf7d679671998d4ca78e8e",
+  "versionCode": 11,
+  "versionName": "1.10",
+  "apk": "https://raw.githubusercontent.com/ahishy80/FPV-PID-FILTERR/main/FilterPilot-1.10.apk",
+  "sha256": "ef59126a86b54644cb50ef8679e73ab920c40145d5ee0ae2b9304140337a409b",
   "sizeMB": 12.8,
   "notes": [
-    "בדיקה: העדכון הזה הגיע דרך האינטרנט, בלי כבל",
-    "כל ההגדרות, הרחפנים והגיבויים נשמרו"
+    "מדריך תקלות חדש: 16 בעיות נפוצות, מה לבדוק קודם ותיקון צעד-צעד עם גיבוי",
+    "מאגר ידע שמתעדכן מהאינטרנט בלי להתקין גרסה חדשה",
+    "תמיכה בשמות החדשים של Betaflight 2025.12–2026.12"
   ]
 }

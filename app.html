@@ -1,0 +1,2039 @@
+<title>FilterPilot</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&family=Assistant:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one-column app shell (max 920px), sticky header, tab bar fixed to the bottom on phones and inline on top on desktop */
+:root{
+  --bg:#eef2f3; --surface:#ffffff; --surface-2:#e3eaec; --line:#cdd8db;
+  --fg:#14232a; --muted:#5a6d74;
+  --accent:#0a6f8c; --accent-fg:#ffffff; --accent-soft:#d6ecf2;
+  --amber:#b45f06; --amber-soft:#fbe9d2; --good:#1f7a4a; --good-soft:#d8f0e2; --bad:#b42318; --bad-soft:#fbe0dd;
+  --cli-bg:#0f1d23; --cli-fg:#d5f1f8; --cli-dim:#6f9aa8;
+  --s-roll:#257de0; --s-pitch:#f47230; --s-yaw:#00b894;
+  --grid:#e7e7e7; --axis:#c2c2c2; --heat-hi:#0e3d7e;
+  --f-display:"Rubik","Assistant",system-ui,sans-serif;
+  --f-body:"Assistant","Rubik",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b1316; --surface:#131f24; --surface-2:#1a2a30; --line:#28404a;
+  --fg:#e4f0f3; --muted:#8fa7ae;
+  --accent:#43c0de; --accent-fg:#06222b; --accent-soft:#143843;
+  --amber:#f0a54a; --amber-soft:#3a2a14; --good:#5fd394; --good-soft:#143326; --bad:#ff8a7d; --bad-soft:#3d1a17;
+  --cli-bg:#071014; --cli-fg:#cdeff7; --cli-dim:#5d8794;
+  --s-roll:#338ced; --s-pitch:#e76624; --s-yaw:#00a888;
+  --grid:#25363c; --axis:#3e5660; --heat-hi:#cce3fd; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1316; --surface:#131f24; --surface-2:#1a2a30; --line:#28404a;
+  --fg:#e4f0f3; --muted:#8fa7ae;
+  --accent:#43c0de; --accent-fg:#06222b; --accent-soft:#143843;
+  --amber:#f0a54a; --amber-soft:#3a2a14; --good:#5fd394; --good-soft:#143326; --bad:#ff8a7d; --bad-soft:#3d1a17;
+  --cli-bg:#071014; --cli-fg:#cdeff7; --cli-dim:#5d8794;
+  --s-roll:#338ced; --s-pitch:#e76624; --s-yaw:#00a888;
+  --grid:#25363c; --axis:#3e5660; --heat-hi:#cce3fd; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.app{max-width:920px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 110px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.2}
+h2{font-size:1.35rem}
+h3{font-size:1.05rem}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.muted{color:var(--muted)}
+.small{font-size:.88rem}
+
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--surface);border-bottom:1px solid var(--line);margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px)))}
+.top-in{max-width:920px;margin:0 auto;padding:10px max(16px,env(safe-area-inset-left,0px));display:flex;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.brand h1{font-size:1.2rem}
+.brand small{display:block;color:var(--muted);font-size:.8rem;font-family:var(--f-body)}
+.logo{width:34px;height:34px;flex:none}
+.cur-drone{font-size:.85rem;background:var(--surface-2);border-radius:999px;padding:4px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38%}
+.icon-btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;width:40px;height:40px;display:grid;place-items:center;cursor:pointer;flex:none}
+.icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.icon-btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+
+.tabs{position:fixed;inset:auto 0 0 0;z-index:9;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding:6px max(6px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
+.tab{background:none;border:0;padding:6px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.76rem;color:var(--muted);cursor:pointer;font-weight:700;white-space:nowrap}
+.tab svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-selected="true"]{color:var(--accent);background:var(--accent-soft)}
+@media (min-width:760px){
+  .tabs{position:static;border:0;background:none;padding:16px 0 0;display:flex;gap:6px;flex-wrap:wrap}
+  .tab{flex-direction:row;gap:8px;font-size:.95rem;padding:8px 14px;border:1px solid var(--line);background:var(--surface)}
+  .tab[aria-selected="true"]{border-color:var(--accent)}
+  .app{padding-block-end:48px}
+}
+
+.view{display:flex;flex-direction:column;gap:18px;padding-top:18px}
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.section-head p{color:var(--muted);font-size:.95rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.label{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+
+.btn{border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:12px;cursor:pointer;font-weight:700;min-height:44px;display:inline-flex;align-items:center;gap:8px;justify-content:center;text-decoration:none;color:var(--fg)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--bad);border-color:var(--bad-soft)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:.9rem}
+.btn.block{width:100%}
+.btn[disabled]{opacity:.55;cursor:default}
+
+.drones{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.drone{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px;cursor:pointer;text-align:start}
+.drone.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.drone-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.tag{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.tag.ok{background:var(--good-soft);color:var(--good)}
+.tag.warn{background:var(--amber-soft);color:var(--amber)}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}
+.tag.acc{background:var(--accent-soft);color:var(--accent)}
+.specs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.spec{background:var(--surface-2);border-radius:10px;padding:6px 4px;text-align:center}
+.spec b{display:block;font-family:var(--f-mono);font-size:.95rem}
+.spec span{font-size:.72rem;color:var(--muted)}
+
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-weight:700;font-size:.9rem}
+.hint{font-size:.8rem;color:var(--muted)}
+.field input,.field select,.field textarea,textarea.inp{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.switch{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer}
+.switch input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+@media (max-width:520px){.form{grid-template-columns:1fr}}
+
+.picker{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.pill{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:700;min-height:40px}
+.pill[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.style{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:12px;cursor:pointer;text-align:start;display:flex;flex-direction:column;gap:6px}
+.style[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.style b{font-family:var(--f-display);font-size:1rem}
+.style span{font-size:.82rem;color:var(--muted);line-height:1.35}
+.meter{height:6px;border-radius:3px;background:linear-gradient(to left,var(--accent),var(--amber));position:relative;margin-top:4px}
+.meter i{position:absolute;top:-4px;width:4px;height:14px;border-radius:2px;background:var(--fg)}
+.meter-cap{display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted)}
+.seg{display:flex;background:var(--surface-2);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 6px;cursor:pointer;font-weight:700;color:var(--muted);min-height:40px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+
+.result-head{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.gauge{background:var(--surface-2);border-radius:12px;padding:12px;min-width:0}
+.gauge .val{font-family:var(--f-mono);font-size:1.6rem;font-weight:600;line-height:1.1}
+.gauge .bar{height:6px;border-radius:3px;background:var(--line);margin-top:8px;position:relative;overflow:hidden}
+.gauge .bar i{position:absolute;inset-block:0;inset-inline-start:0;background:var(--accent);border-radius:3px}
+@media (max-width:520px){.result-head{grid-template-columns:1fr 1fr}.result-head .gauge:last-child{grid-column:1/-1}}
+.why{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.why li{display:flex;gap:8px;align-items:baseline;font-size:.95rem}
+.why .d{font-family:var(--f-mono);font-size:.8rem;padding:1px 6px;border-radius:6px;flex:none;direction:ltr}
+.d.up{background:var(--good-soft);color:var(--good)}
+.d.down{background:var(--amber-soft);color:var(--amber)}
+.d.info{background:var(--surface-2);color:var(--muted)}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+th{font-size:.75rem;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+td.v,th.v{font-family:var(--f-mono);white-space:nowrap;direction:ltr;text-align:end;font-variant-numeric:tabular-nums}
+td.n{font-weight:700}
+td.n .desc{font-weight:400;font-size:.85rem;color:var(--muted);margin-top:2px}
+td.was{color:var(--muted)}
+.cli{background:var(--cli-bg);color:var(--cli-fg);border-radius:12px;padding:14px;font-family:var(--f-mono);font-size:.85rem;line-height:1.6;overflow-x:auto;direction:ltr;text-align:left;margin:0;white-space:pre;max-height:420px}
+.cli .c{color:var(--cli-dim)}
+.cli-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.steps{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px}
+.note{border-radius:12px;padding:12px 14px;background:var(--amber-soft);color:var(--fg);font-size:.92rem}
+.note b{color:var(--amber)}
+.note.info{background:var(--accent-soft)}
+.note.info b{color:var(--accent)}
+
+.symptoms{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.sym{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:14px 12px;cursor:pointer;text-align:start;display:flex;flex-direction:column;gap:4px;min-height:92px}
+.sym span{font-size:.82rem;color:var(--muted);line-height:1.35}
+.sym[aria-pressed="true"]{border-color:var(--amber);background:var(--amber-soft)}
+.diff{display:flex;flex-direction:column;gap:6px}
+.diff div{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--surface-2);border-radius:10px;font-size:.92rem;flex-wrap:wrap}
+.check{display:flex;flex-direction:column;gap:8px}
+.check label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.check input{width:20px;height:20px;margin-top:2px;accent-color:var(--good);flex:none}
+
+details.learn{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:0 16px}
+details.learn summary{cursor:pointer;padding:14px 0;font-family:var(--f-display);font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:10px}
+details.learn summary::after{content:"+";color:var(--accent);font-size:1.3rem;line-height:1}
+details.learn[open] summary::after{content:"−"}
+details.learn .body{padding-bottom:16px;display:flex;flex-direction:column;gap:8px;max-width:65ch}
+.code-inline{font-family:var(--f-mono);font-size:.85em;background:var(--surface-2);padding:1px 6px;border-radius:6px;direction:ltr;unicode-bidi:isolate}
+
+/* connect + drop */
+.drop{border:2px dashed var(--line);border-radius:var(--r);padding:22px 16px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;background:var(--surface)}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop input{display:none}
+.ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.ways{grid-template-columns:1fr}}
+.way{border:1px solid var(--line);border-radius:var(--r);padding:14px;background:var(--surface);display:flex;flex-direction:column;gap:6px}
+.way .tag{align-self:flex-start}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.kv div{background:var(--surface-2);border-radius:10px;padding:8px 10px;min-width:0}
+.kv b{display:block;font-family:var(--f-mono);font-size:.95rem;direction:ltr;text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv span{font-size:.75rem;color:var(--muted)}
+
+/* charts */
+.chart{direction:ltr;position:relative;min-width:0}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--muted);font-family:var(--f-body);font-size:11px}
+.chart .gl{stroke:var(--grid);stroke-width:1}
+.chart .ax{stroke:var(--axis);stroke-width:1}
+.chart .xh{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;direction:rtl}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.8rem;box-shadow:0 4px 14px rgba(0,0,0,.14);white-space:nowrap;z-index:3;direction:rtl}
+.tip b{font-family:var(--f-mono)}
+.tip .sw{display:inline-block;width:10px;height:3px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
+.heatwrap{position:relative}
+.heatwrap canvas{width:100%;height:220px;display:block;border-radius:8px}
+.heat-scale{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--muted);direction:rtl}
+.heat-scale i{flex:0 0 120px;height:8px;border-radius:4px;background:linear-gradient(to left,var(--heat-hi),var(--surface))}
+.axis-row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);direction:ltr;font-family:var(--f-mono)}
+
+/* pid sliders */
+.sliders{display:flex;flex-direction:column;gap:14px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.sl label{font-weight:700}
+.sl label small{display:block;font-weight:400;color:var(--muted);font-size:.8rem}
+.sl output{font-family:var(--f-mono);font-size:1.05rem;min-width:3.2em;text-align:end;direction:ltr}
+.sl input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent);direction:ltr;height:28px}
+.sl .ends{grid-column:1/-1;display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);direction:ltr;margin-top:-6px}
+.sl.changed output{color:var(--accent);font-weight:600}
+
+/* ai */
+.ai-out{display:flex;flex-direction:column;gap:12px}
+.diag{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.diag li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--surface-2)}
+.diag .tag{flex:none;margin-top:2px}
+.thinking{display:flex;align-items:center;gap:10px;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--accent);animation:pulse 1s infinite alternate}
+@keyframes pulse{from{opacity:.25}to{opacity:1}}
+.progress{height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+
+.chg td:first-child{word-break:break-all;font-size:.8rem}
+.chg td.v,.chg th.v{font-size:.85rem}
+/* home hero */
+.hero{display:flex;align-items:center;gap:16px;padding:18px;border-radius:20px;background:linear-gradient(135deg,var(--accent-soft),var(--surface));border:1px solid var(--line)}
+.hero.state-on{background:linear-gradient(135deg,var(--good-soft),var(--surface))}
+.hero-art{width:92px;height:92px;flex:none}
+.hero-art.spin .prop{animation:spin .6s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hero-txt{min-width:0;display:flex;flex-direction:column;gap:2px}
+.hero-txt h2{font-size:1.5rem;overflow:hidden;text-overflow:ellipsis}
+.next{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line);border-inline-start:4px solid var(--accent)}
+.next b{font-family:var(--f-display);font-size:1.1rem}
+.next .btn{align-self:flex-start;margin-top:6px}
+.btn.big{min-height:60px;font-size:1.05rem;border-radius:16px}
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.ble-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:12px;cursor:pointer}
+details.tools summary{cursor:pointer;font-weight:700;color:var(--accent);list-style:none}
+/* OSD editor */
+.osd-screen{position:relative;width:100%;aspect-ratio:4/3;max-height:70vh;border-radius:14px;overflow:hidden;direction:ltr;touch-action:none;
+  container-type:size;background:linear-gradient(#6f9fc6 0%,#a9c8de 52%,#8a9b6e 53%,#56683f 70%,#3b4a2b 100%);}
+.osd-screen.hd{aspect-ratio:16/9}
+.osd-el{position:absolute;left:calc(var(--x)*100%/var(--cols));top:calc(var(--y)*100%/var(--rows));height:calc(100%/var(--rows));display:flex;align-items:center;
+  font-family:var(--f-mono);font-weight:700;font-size:min(calc(100cqw/var(--cols)/0.62),calc(100cqh/var(--rows)*0.85));letter-spacing:-.02em;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000;white-space:nowrap;cursor:grab;padding:0 1px;border-radius:3px;user-select:none}
+.osd-el.sel{outline:2px solid #ffd54a;background:rgba(0,0,0,.25)}
+.osd-selbar{justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.osd-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:340px;overflow-y:auto}
+.osd-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--bg);cursor:pointer;min-width:0}
+.osd-item span:nth-child(2){flex:1;min-width:0}
+.osd-item input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+/* profiles */
+.profiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.pcard{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pcard.active{border-color:var(--good);box-shadow:0 0 0 2px var(--good-soft)}
+.rcurve{width:100%;height:46px}
+.rcurve text{fill:var(--muted);font-size:11px}
+.pp{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:16px;background:linear-gradient(135deg,var(--accent-soft),var(--surface));border:1px solid var(--line)}
+.pp-now{font-family:var(--f-display);font-size:1.25rem}
+.pp-bar{height:10px;border-radius:5px}
+.progress{display:flex;justify-content:flex-start}
+.progress i{flex:none}
+.pp-detail{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.pp-bar i{transition:width .9s linear;border-radius:5px}
+.tip-box{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding:10px 12px;border-radius:12px;background:var(--surface)}
+.done-sum{background:linear-gradient(135deg,var(--good-soft),var(--surface))}
+.remote-box{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:14px;background:var(--accent-soft)}
+.remote-box .pin{font-size:2rem;letter-spacing:.2em}
+.remote-box .url{font-size:1.1rem;user-select:all;text-align:right}
+.undo{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);border-inline-start:4px solid var(--amber)}
+.undo>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.coach{border-color:var(--accent)}
+.missions{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.mission{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px;text-align:start;display:flex;flex-direction:column;gap:4px;cursor:pointer}
+.mission b{font-family:var(--f-display)} .mission span{font-size:.82rem;color:var(--muted);line-height:1.35}
+.mission.on{border-color:var(--accent);background:var(--accent-soft)}
+.q{display:flex;flex-direction:column;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 12px;cursor:pointer;font-weight:600;min-height:40px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.upd ul{margin:4px 18px 6px;padding:0}
+.upd .bar{height:8px;border-radius:4px;background:var(--line);margin:8px 0 4px;position:relative;overflow:hidden}
+.upd .bar i{position:absolute;inset-block:0;inset-inline-start:0;background:var(--accent);border-radius:4px;transition:width .2s}
+.upd .grid2{margin-top:8px}
+.kb ol{margin:4px 18px;padding:0}.kb ul{margin:4px 18px;padding:0}.kb li.kb-next{font-weight:700;color:var(--accent)}.kb-entry{margin-top:4px}
+.row-between{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.coach-entry{display:flex;gap:10px;flex-wrap:wrap}
+.preset{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.preset>div{display:flex;flex-direction:column;min-width:0}
+.linkbtn{border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer;padding:0;font:inherit}
+.coach-entry .btn{flex:1;min-width:160px}
+.tool-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg)}
+.motors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.motor{border-radius:12px;padding:10px 8px;background:var(--surface-2);display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center}
+.motor.ok{background:var(--good-soft)} .motor.bad{background:var(--bad-soft)}
+.onboard{position:fixed;inset:0;z-index:30;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow-y:auto}
+.onboard-in{max-width:440px;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.18)}
+.ob-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.ob-steps li{display:flex;gap:12px;align-items:flex-start}
+.ob-ic{width:40px;height:40px;border-radius:12px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
+.ob-ic svg{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:520px){.hero-art{width:72px;height:72px}.motors{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.toast{position:fixed;inset-inline:0;bottom:calc(84px + env(safe-area-inset-bottom,0px));margin:0 auto;width:max-content;max-width:90vw;background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;z-index:20;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.empty{text-align:center;padding:28px 16px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div dir="rtl" lang="he">
+<div class="app">
+  <header class="top">
+    <div class="top-in">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="9" cy="9" r="6" fill="none" stroke="var(--accent)" stroke-width="2.4"/>
+          <circle cx="31" cy="9" r="6" fill="none" stroke="var(--accent)" stroke-width="2.4"/>
+          <circle cx="9" cy="31" r="6" fill="none" stroke="var(--accent)" stroke-width="2.4"/>
+          <circle cx="31" cy="31" r="6" fill="none" stroke="var(--accent)" stroke-width="2.4"/>
+          <path d="M13 13 27 27M27 13 13 27" stroke="var(--fg)" stroke-width="3" stroke-linecap="round"/>
+          <path d="M14 20q3-5 6 0t6 0" fill="none" stroke="var(--amber)" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <div><h1>FilterPilot</h1><small>פילטרים, PID ובלאקבוקס לרחפן</small></div>
+      </div>
+      <div class="cur-drone" id="curDrone"></div>
+      <button class="icon-btn" id="learnBtn" aria-label="מדריך" title="מדריך"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 7h6"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" data-tab="garage"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8 8l8 8M16 8l-8 8"/></svg>הרחפן</button>
+    <button class="tab" role="tab" data-tab="bb"><svg viewBox="0 0 24 24"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg>בלאקבוקס</button>
+    <button class="tab" role="tab" data-tab="tune"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>פילטרים</button>
+    <button class="tab" role="tab" data-tab="pid"><svg viewBox="0 0 24 24"><path d="M3 17c3 0 3-10 6-10s3 6 6 6 3-3 6-3"/><path d="M3 21h18"/></svg>פרופילים</button>
+    <button class="tab" role="tab" data-tab="osd"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M6 9h4M14 15h4M6 15h2"/></svg>OSD</button>
+    <button class="tab" role="tab" data-tab="field"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>בשטח</button>
+  </nav>
+
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+/*@BBL*/
+</script>
+<script>
+/*@ANA*/
+</script>
+<script>
+/*@FC*/
+</script>
+<script>
+(function(){
+document.documentElement.setAttribute('dir','rtl');
+document.documentElement.setAttribute('lang','he');
+
+/* ================= knowledge base ================= */
+const STYLES = {
+  race:      {name:'מירוץ',        desc:'תגובה מיידית ועיכוב מינימלי. פחות סינון.', g:130, d:120, lvl:.15, pid:{master:1.1,pi:1.1,d:1.0,ff:1.25,dmax:0.9,i:1.0,pitchD:1.0,pitchPI:1.0}},
+  freestyle: {name:'פריסטייל',     desc:'איזון בין חדות לשליטה בפרופ-ווש.',        g:110, d:105, lvl:.38, pid:{master:1.0,pi:1.0,d:1.0,ff:1.0,dmax:1.0,i:1.0,pitchD:1.0,pitchPI:1.0}},
+  indoor:    {name:'אינדור / ווּפ', desc:'מנועים קטנים ומהירים, טיסה צמודה.',         g:100, d:95,  lvl:.5,  pid:{master:1.0,pi:1.0,d:1.1,ff:0.9,dmax:1.0,i:1.0,pitchD:1.0,pitchPI:1.0}},
+  cine:      {name:'צילום קולנועי', desc:'תנועה חלקה ווידאו נקי מג׳לו.',            g:90,  d:85,  lvl:.72, pid:{master:1.0,pi:0.9,d:1.0,ff:0.7,dmax:0.8,i:1.1,pitchD:1.0,pitchPI:1.0}},
+  lr:        {name:'טווח ארוך',     desc:'יציבות, חיסכון בסוללה, מנועים קרירים.',    g:85,  d:80,  lvl:.85, pid:{master:0.95,pi:0.95,d:1.0,ff:0.8,dmax:0.8,i:1.1,pitchD:1.0,pitchPI:1.0}}
+};
+const ENVS = {clean:{name:'שקט ונקי',g:5,d:5}, normal:{name:'רגיל',g:0,d:0}, noisy:{name:'רועש / רוח',g:-15,d:-10}};
+const CONDS = {new:'חדש / תקין', used:'משומש', damaged:'אחרי התרסקות'};
+const FRAMES = {open:'מסגרת פתוחה (X / סטרץ׳)', ducted:'סינוופ עם דאקטים', whoop:'טיני-ווּפ'};
+const PROPS = [[1.2,'31 מ"מ (1.2")'],[1.6,'40 מ"מ (1.6")'],[2,'2"'],[2.5,'2.5"'],[3,'3"'],[3.5,'3.5"'],[4,'4"'],[5,'5"'],[5.1,'5.1"'],[6,'6"'],[7,'7"'],[8,'8"'],[10,'10"']];
+const FWS = ['4.3','4.4','4.5','2025.12','2026.6'];
+const SYMPTOMS = {
+  hot:     {name:'מנועים חמים', desc:'קשה להחזיק את המנוע 5 שניות אחרי נחיתה', g:-15, d:-15},
+  propwash:{name:'פרופ-ווש',    desc:'רעידות בירידה מהירה או ביציאה מפליפ', g:10, d:10},
+  jello:   {name:'ג׳לו בווידאו', desc:'גלים או רעד בתמונה', g:-5, d:0},
+  punch:   {name:'רעד בפול-גז', desc:'אוסילציות בפאנץ׳-אאוט', g:0, d:-5},
+  hover:   {name:'רעד בריחוף',  desc:'נדנוד בגז בינוני או בריחוף', g:-10, d:-10},
+  sluggish:{name:'מרגיש איטי',  desc:'תגובה רכה ומעוכבת לסטיקים', g:10, d:5},
+  noise:   {name:'רעש חריג',    desc:'צפצוף או גירוד מהמנועים', g:-10, d:-15},
+  crash:   {name:'אחרי התרסקות', desc:'פגיעה במדחפים, בפעמון או במסגרת', g:-10, d:-10}
+};
+const SAMPLE = [
+  {id:'s1', sample:true, name:'5" פריסטייל', prop:5, blades:3, stator:'2207', kv:1950, cells:6, frame:'open', bidir:true, poles:14, fw:'4.5', weight:680, cond:'used', soft:true},
+  {id:'s2', sample:true, name:'סינוופ 3.5"', prop:3.5, blades:5, stator:'2004', kv:2850, cells:4, frame:'ducted', bidir:true, poles:14, fw:'4.4', weight:380, cond:'new', soft:true},
+  {id:'s3', sample:true, name:'7" טווח ארוך', prop:7, blades:2, stator:'2807', kv:1300, cells:6, frame:'open', bidir:false, poles:14, fw:'4.5', weight:1050, cond:'new', soft:true},
+  {id:'s4', sample:true, name:'ווּפ 65 מ"מ', prop:1.2, blades:3, stator:'0802', kv:22000, cells:1, frame:'whoop', bidir:true, poles:12, fw:'4.5', weight:22, cond:'used', soft:false}
+];
+const SLIDERS = [
+  ['master','מכפיל כללי','Master Multiplier','מעלה או מוריד את כל ה-PID יחד'],
+  ['d','שיכוך','Damping (D)','בולם קפיצות ואוברשוט. יותר = מנועים חמים יותר'],
+  ['pi','מעקב','Tracking (P & I)','כמה חזק הרחפן נצמד לסטיק'],
+  ['ff','תגובת סטיק','Stick Response (FF)','תגובה מיידית לתנועת הסטיק'],
+  ['dmax','שיכוך דינמי','Dynamic Damping (D Max)','D נוסף בתנועות חדות ובפרופ-ווש'],
+  ['i','סחיפה ונדנוד','Drift - Wobble (I)','מונע סחיפה בפניות ארוכות ובירידות'],
+  ['pitchD','שיכוך פיץ׳','Pitch Damping','D של פיץ׳ ביחס לרול'],
+  ['pitchPI','מעקב פיץ׳','Pitch Tracking','P ו-I של פיץ׳ ביחס לרול']
+];
+const DEF_SL={master:1,pi:1,d:1,ff:1,dmax:1,i:1,pitchD:1,pitchPI:1};
+
+/* ================= state ================= */
+const store = {
+  get(k,def){try{const v=localStorage.getItem('fp_'+k);return v?JSON.parse(v):def}catch(e){return def}},
+  set(k,v){try{localStorage.setItem('fp_'+k,JSON.stringify(v))}catch(e){}}
+};
+const S = {
+  tab: store.get('tab','bb'), drones: store.get('drones',null) || SAMPLE.slice(), sel: store.get('sel','s1'),
+  style: store.get('style','freestyle'), env: store.get('env','normal'), out: store.get('out','cli'),
+  syms: [], editing: null, learn:false,
+  bb:null,        // {file, logs:[...], idx, log, ana, loading, msg}
+  bbAxis:'roll', bbSrc:'unf',
+  ai:null,        // {state:'idle|thinking|done|error', text, data, err}
+  pidSl:null, aiAsk:'', expert:store.get('expert',false), obSeen:store.get('obSeen',false), mission:store.get('mission',null)
+};
+if(!S.drones.find(d=>d.id===S.sel)) S.sel = S.drones[0] ? S.drones[0].id : null;
+function save(){store.set('drones',S.drones);store.set('sel',S.sel);store.set('style',S.style);store.set('env',S.env);store.set('tab',S.tab);store.set('out',S.out)}
+const cur = ()=>S.drones.find(d=>d.id===S.sel);
+
+/* ================= filter engine ================= */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const r5=v=>Math.round(v/5)*5;
+const r50=v=>Math.round(v/50)*50;
+const fwGE=(fw,v)=>parseFloat(fw)>=v;
+function sizeMin(p){ if(p<=2) return 160; if(p<=3) return 130; if(p<=4) return 110; if(p<=5.1) return 100; if(p<=6) return 90; if(p<=7) return 80; return 60; }
+
+function compute(d, styleKey, envKey, syms, extra){
+  syms = syms || [];
+  const st = STYLES[styleKey], ev = ENVS[envKey];
+  let g = st.g, dt = st.d; const why = [];
+  why.push({t:'info', txt:`בסיס לסגנון ${st.name}`, v:`G ${(g/100).toFixed(2)} · D ${(dt/100).toFixed(2)}`});
+  // RPM gate: dshot_bidir ON but the last log showed no motor telemetry -> treat as no RPM filter
+  if(d.bidir && d.rpmOk===false){ d={...d,bidir:false}; why.push({t:'down',txt:'בלוג האחרון טלמטריית ה-RPM לא עבדה, אז מחשבים כאילו אין RPM פילטר',v:'RPM ✕'}); }
+  const add=(gg,dd,txt)=>{ if(!gg&&!dd) return; g+=gg; dt+=dd; why.push({t:(gg+dd)>=0?'up':'down', txt, v:`${gg>=0?'+':''}${gg} / ${dd>=0?'+':''}${dd}`}); };
+  if(!d.bidir) add(-15,-10,'אין RPM פילטר (DShot דו-כיווני כבוי), צריך יותר סינון ג׳יירו');
+  add(ev.g,ev.d,`סביבת טיסה: ${ev.name}`);
+  if(d.cond==='used') add(-5,-5,'רחפן משומש: מעט רעשים מכניים');
+  if(d.cond==='damaged') add(-20,-15,'אחרי התרסקות: פעמונים או מדחפים עלולים לרעוד');
+  if(d.prop>=7) add(-10,-5,'מדחפים גדולים: תדרי רעש נמוכים וקרובים לתדרי השליטה');
+  if(d.frame==='ducted') add(-10,-10,'דאקטים יוצרים מערבולות ורעש בתדר נמוך');
+  if(d.frame==='whoop') add(0,-5,'ווּפ: D-term רגיש לרעש של מנועים קטנים');
+  if(!d.soft && d.frame!=='whoop') add(-5,0,'בקר טיסה ללא גומיות בידוד');
+  syms.forEach(k=>{const s=SYMPTOMS[k]; add(s.g,s.d,`תסמין בשטח: ${s.name}`)});
+  if(extra) extra.forEach(x=>add(x.g,x.d,x.txt));
+  g = clamp(r5(g),50,200); dt = clamp(r5(dt),50,200);
+  const maxHz = d.kv*d.cells*4.2*0.8/60;
+  const minHz = sizeMin(d.prop);
+  const damaged = d.cond==='damaged' || syms.includes('crash');
+  const noisy = envKey==='noisy' || damaged;
+  const f = { gMin: r5(250*g/100), gMax: r5(500*g/100), g2: r5(500*g/100), dMin: r5(75*dt/100), dMax: r5(150*dt/100), d2: r5(150*dt/100) };
+  let notch = d.bidir ? {count: noisy?2:1, q: noisy?400:500, min: Math.max(100,minHz-20), max: clamp(r50(maxHz*0.9),350,1000)}
+                      : {count: noisy?5:4, q: noisy?300:350, min: Math.min(minHz,100), max: clamp(r50(maxHz*1.15),350,1000)};
+  if(fwGE(d.fw,4.3)&&!fwGE(d.fw,4.4)) notch.min=Math.max(notch.min,100);
+  const sym = Object.fromEntries(syms.map(k=>[k,1]));
+  if(sym.jello && !d.bidir) notch.count = Math.min(fwGE(d.fw,2025)?7:5,notch.count+1);
+  if(sym.jello && d.bidir) notch.count = Math.max(notch.count,2);
+  if(sym.punch) notch.max = Math.min(1000,notch.max+100);
+  const whoop = d.frame==='whoop' || d.prop<=2;
+  const rpm = d.bidir ? { harm: whoop?1:(d.blades===2?2:3), weights: whoop?'100,0,0':(d.blades===3?'100,0,80':(d.blades===2?'100,80,0':'100,100,100')),
+                          min: minHz, q: noisy?400:(envKey==='clean'&&d.cond==='new'?650:500) } : null;
+  // dyn idle (x100 rpm) by size, from published presets
+  let dynIdle = d.bidir ? (whoop?100:(d.frame==='ducted'?50:(d.prop<=4?42:(d.prop<=5.1?30:20)))) : null;
+  return {g, dt, f, notch, rpm, why, maxHz:Math.round(maxHz), dynIdle, sym};
+}
+function cliFull(d, R, styleKey, mode){
+  const L=[], c=s=>L.push('# '+s), s=(k,v)=>L.push(`set ${k} = ${v}`);
+  c(`FilterPilot · ${d.name} · ${STYLES[styleKey].name}`);
+  c(`${d.prop}" ${d.blades}-blade · ${d.stator} ${d.kv}KV · ${d.cells}S · BF ${d.fw}`);
+  if(mode==='slider'){
+    c('Filter sliders'); s('simplified_gyro_filter','ON'); s('simplified_gyro_filter_multiplier',R.g);
+    s('simplified_dterm_filter','ON'); s('simplified_dterm_filter_multiplier',R.dt); L.push('simplified_tuning apply');
+  } else {
+    c('Gyro lowpass'); s('simplified_gyro_filter','OFF');
+    s('gyro_lpf1_type','PT1'); s('gyro_lpf1_static_hz',R.f.gMin); s('gyro_lpf1_dyn_min_hz',R.f.gMin); s('gyro_lpf1_dyn_max_hz',R.f.gMax);
+    s('gyro_lpf2_type','PT1'); s('gyro_lpf2_static_hz',R.f.g2);
+    c('D-term lowpass'); s('simplified_dterm_filter','OFF');
+    s('dterm_lpf1_type','PT1'); s('dterm_lpf1_static_hz',R.f.dMin); s('dterm_lpf1_dyn_min_hz',R.f.dMin); s('dterm_lpf1_dyn_max_hz',R.f.dMax);
+    s('dterm_lpf2_type','PT1'); s('dterm_lpf2_static_hz',R.f.d2);
+  }
+  c('Dynamic notch'); s('dyn_notch_count',R.notch.count); s('dyn_notch_q',R.notch.q); s('dyn_notch_min_hz',R.notch.min); s('dyn_notch_max_hz',R.notch.max);
+  c('RPM filter'); c(`check by hand: dshot_bidir = ${d.bidir?'ON':'OFF'}, motor_poles = ${d.poles}`);
+  if(R.rpm){
+    s('rpm_filter_harmonics',R.rpm.harm); s('rpm_filter_min_hz',R.rpm.min); s('rpm_filter_q',R.rpm.q);
+    if(fwGE(d.fw,4.5)) s('rpm_filter_weights',R.rpm.weights);
+    if(R.dynIdle!==null && (R.sym.propwash || styleKey==='freestyle' || styleKey==='race')) s('dyn_idle_min_rpm',R.dynIdle);
+  } else s('rpm_filter_harmonics',0);
+  if(R.sym.punch){ c('Full-throttle oscillation'); s('tpa_breakpoint',1250); }
+  L.push('save');
+  return L.join('\n');
+}
+
+/* ================= PID engine (Betaflight simplified tuning) ================= */
+const PID_DEF={P:[45,47,45],I:[80,84,80],D:[30,34,0],F:[120,125,120],DMAX:[40,46,0]};
+function pidFromSliders(s){
+  const out=[];
+  for(let a=0;a<3;a++){
+    const pD=a===1?s.pitchD:1, pPI=a===1?s.pitchPI:1;
+    const P=PID_DEF.P[a]*s.master*s.pi*pPI, I=PID_DEF.I[a]*s.master*s.pi*s.i*pPI;
+    const D=PID_DEF.D[a]*s.master*s.d*pD, F=PID_DEF.F[a]*s.master*pPI*s.ff;
+    const dmg=PID_DEF.DMAX[a]>0 ? s.dmax+(1-s.dmax)*PID_DEF.D[a]/PID_DEF.DMAX[a] : 1;
+    const DM=PID_DEF.DMAX[a]*s.master*s.d*pD*dmg;
+    out.push({P:Math.round(clamp(P,0,250)),I:Math.round(clamp(I,0,250)),D:Math.round(clamp(D,0,250)),DM:Math.round(clamp(DM,0,250)),F:Math.round(clamp(F,0,1000))});
+  }
+  return out;
+}
+function cliPid(d,s){
+  const L=[], c=x=>L.push('# '+x), set=(k,v)=>L.push(`set ${k} = ${v}`), pc=v=>Math.round(v*100);
+  c(`FilterPilot PID · ${d.name} · BF ${d.fw}`);
+  set('simplified_pids_mode','RPY');
+  set('simplified_master_multiplier',pc(s.master)); set('simplified_d_gain',pc(s.d)); set('simplified_pi_gain',pc(s.pi));
+  set('simplified_feedforward_gain',pc(s.ff)); set(fwGE(d.fw,2025)?'simplified_d_max_gain':'simplified_dmax_gain',pc(s.dmax));
+  set('simplified_i_gain',pc(s.i)); set('simplified_pitch_d_gain',pc(s.pitchD)); set('simplified_pitch_pi_gain',pc(s.pitchPI));
+  L.push('simplified_tuning apply'); L.push('save');
+  return L.join('\n');
+}
+
+/* ================= read settings from the drone ================= */
+function nums(v){ return String(v||'').split(',').map(x=>parseFloat(x)).filter(x=>!isNaN(x)); }
+function fcFromHeaders(H){
+  const fc={source:'blackbox', fwText:H['Firmware revision']||'', board:H['Board information']||'', craft:(H['Craft name']||'').trim(), pids:null, filters:{}, raw:{}};
+  const m=fc.fwText.match(/Betaflight (\d+\.\d+)/); fc.fw=m?m[1]:'';
+  const pid=['rollPID','pitchPID','yawPID'].map(k=>nums(H[k]));
+  if(pid[0].length){
+    const dmin=nums(H.d_min), dmax=nums(H.d_max);
+    fc.pids=pid.map((p,a)=>{
+      const o={P:p[0],I:p[1],D:p[2],F:nums(H.ff_weight||H.feedforward_weight)[a]};
+      if(dmax.length){ o.DM=dmax[a]; }                               // 2025.12: D is base, d_max is top
+      else if(dmin.length && dmin[a]>0){ o.DM=p[2]; o.D=dmin[a]; }   // 4.3-4.5: D field is max, d_min is base
+      return o;
+    });
+  }
+  const g1=nums(H.gyro_lpf1_dyn_hz||H.gyro_lowpass_dyn_hz), d1=nums(H.dterm_lpf1_dyn_hz||H.dterm_lowpass_dyn_hz);
+  const F=fc.filters;
+  if(g1.length) F.gyro_lpf1_dyn=g1;
+  const g1s=H.gyro_lpf1_static_hz||H.gyro_lowpass_hz; if(g1s) F.gyro_lpf1_static=+g1s;
+  const g2=H.gyro_lpf2_static_hz||H.gyro_lowpass2_hz; if(g2!==undefined) F.gyro_lpf2=+g2;
+  if(d1.length) F.dterm_lpf1_dyn=d1;
+  const d2=H.dterm_lpf2_static_hz||H.dterm_lowpass2_hz; if(d2!==undefined) F.dterm_lpf2=+d2;
+  ['dyn_notch_count','dyn_notch_q','dyn_notch_min_hz','dyn_notch_max_hz','rpm_filter_harmonics','rpm_filter_min_hz','rpm_filter_q','gyro_rpm_notch_harmonics','gyro_rpm_notch_min','motor_poles','dshot_bidir','simplified_gyro_filter_multiplier','simplified_dterm_filter_multiplier','simplified_master_multiplier','simplified_d_gain','simplified_pi_gain','simplified_feedforward_gain','simplified_i_gain','simplified_pitch_d_gain','simplified_pitch_pi_gain','simplified_dmax_gain','simplified_d_max_gain','debug_mode','looptime','blackbox_sample_rate','tpa_rate','tpa_breakpoint','anti_gravity_gain','iterm_relax_cutoff','dyn_idle_min_rpm','motor_pwm_protocol'].forEach(k=>{ if(H[k]!==undefined) F[k]=H[k]; });
+  if(F.gyro_rpm_notch_harmonics!==undefined && F.rpm_filter_harmonics===undefined){ F.rpm_filter_harmonics=F.gyro_rpm_notch_harmonics; F.rpm_filter_min_hz=F.gyro_rpm_notch_min; }
+  return fc;
+}
+function fcFromDiff(text){
+  const fc={source:'cli', fwText:'', board:'', craft:'', pids:null, filters:{}, raw:{}};
+  const set={};
+  text.split(/\r?\n/).forEach(l=>{
+    const m=l.match(/^\s*set\s+([a-z0-9_]+)\s*=\s*(.+?)\s*$/i); if(m) set[m[1].toLowerCase()]=m[2];
+    const v=l.match(/#\s*(?:version|Betaflight)\s*.*?(\d+\.\d+\.\d+)/i); if(v&&!fc.fw) fc.fw=v[1].split('.').slice(0,2).join('.');
+    const b=l.match(/^#\s*Betaflight\s*\/\s*(\S+)\s*\((\w+)\)\s*(\S+)/i); if(b){ fc.board=b[1]; fc.fwText=l.replace(/^#\s*/,''); fc.fw=b[3].split('.').slice(0,2).join('.'); }
+    const bn=l.match(/^board_name\s+(\S+)/); if(bn) fc.board=bn[1];
+    const cn=l.match(/^\s*set\s+name\s*=\s*(.+)$/); if(cn) fc.craft=cn[1].trim();
+  });
+  if(!Object.keys(set).length) return null;
+  fc.raw=set;
+  const g=(k)=>set[k]!==undefined?+set[k]:undefined;
+  const F=fc.filters;
+  if(g('gyro_lpf1_dyn_min_hz')!==undefined||g('gyro_lpf1_dyn_max_hz')!==undefined) F.gyro_lpf1_dyn=[g('gyro_lpf1_dyn_min_hz')??250,g('gyro_lpf1_dyn_max_hz')??500];
+  if(g('gyro_lpf2_static_hz')!==undefined) F.gyro_lpf2=g('gyro_lpf2_static_hz');
+  if(g('dterm_lpf1_dyn_min_hz')!==undefined||g('dterm_lpf1_dyn_max_hz')!==undefined) F.dterm_lpf1_dyn=[g('dterm_lpf1_dyn_min_hz')??75,g('dterm_lpf1_dyn_max_hz')??150];
+  if(g('dterm_lpf2_static_hz')!==undefined) F.dterm_lpf2=g('dterm_lpf2_static_hz');
+  Object.keys(set).forEach(k=>{ if(/^(dyn_notch_|rpm_filter_|motor_poles|dshot_bidir|simplified_|tpa_|dyn_idle|debug_mode|blackbox_)/.test(k)) F[k]=set[k]; });
+  if(['p_roll','i_roll','d_roll','p_pitch'].some(k=>set[k]!==undefined)){
+    const ax=['roll','pitch','yaw'];
+    fc.pids=ax.map((a,i)=>{
+      const o={P:g('p_'+a)??PID_DEF.P[i], I:g('i_'+a)??PID_DEF.I[i], D:g('d_'+a), F:g('f_'+a)??PID_DEF.F[i]};
+      if(g('d_max_'+a)!==undefined){ o.DM=g('d_max_'+a); }
+      else if(g('d_min_'+a)!==undefined){ o.DM=o.D; o.D=g('d_min_'+a); }
+      if(o.D===undefined) o.D=PID_DEF.D[i];
+      return o;
+    });
+  }
+  return fc;
+}
+function applyFcToDrone(d, fc){
+  d.fc={...fc, when:new Date().toISOString().slice(0,16).replace('T',' ')};
+  if(fc.fw){ const best=FWS.slice().reverse().find(v=>parseFloat(fc.fw)>=parseFloat(v)); if(best) d.fw=best; }
+  if(fc.filters.motor_poles) d.poles=+fc.filters.motor_poles;
+  if(fc.filters.dshot_bidir!==undefined) d.bidir=/^(1|on)$/i.test(String(fc.filters.dshot_bidir));
+  const sl={...DEF_SL}; let any=false;
+  [['simplified_master_multiplier','master'],['simplified_d_gain','d'],['simplified_pi_gain','pi'],['simplified_feedforward_gain','ff'],['simplified_i_gain','i'],['simplified_pitch_d_gain','pitchD'],['simplified_pitch_pi_gain','pitchPI'],['simplified_dmax_gain','dmax'],['simplified_d_max_gain','dmax']]
+    .forEach(([k,n])=>{ if(fc.filters[k]!==undefined){ sl[n]=+fc.filters[k]/100; any=true; } });
+  if(any) d.sliders=sl;
+}
+
+/* ================= blackbox rules (no AI) ================= */
+function bbRules(sum, d){
+  const out={filters:[], pids:[], mech:[], log:[], fExtra:[], sl:{}};
+  if(!sum) return out;
+  if(sum.sampleRateHz<1000) out.log.push({sev:'warn', t:`קצב ההקלטה ${sum.sampleRateHz}Hz. אפשר לראות רעש רק עד ${sum.nyquistHz}Hz. הגדר blackbox_sample_rate ל-2kHz לפחות כדי לראות רעש מנועים.`});
+  if(!sum.unfilteredGyroLogged) out.log.push({sev:'info', t:'בלוג אין ג׳יירו לפני סינון (gyroUnfilt). ב-Betaflight 4.3 ומעלה עם debug_mode = GYRO_SCALED אפשר להשוות לפני ואחרי פילטר.'});
+  if(sum.motorSaturationPct>2) out.pids.push({sev:'bad', t:`מנועים הגיעו ל-100% ב-${sum.motorSaturationPct}% מהזמן. הרחפן חסר כוח או שה-PID גבוה מדי.`});
+  const ax=sum.axes;
+  ['roll','pitch'].forEach(nm=>{
+    const a=ax[nm]; if(!a) return;
+    const he=nm==='roll'?'רול':'פיץ׳';
+    if(a.dtermBandsDb && a.dtermBandsDb['150+']!==null && a.dtermBandsDb['0-50']!==null){
+      const gap=a.dtermBandsDb['0-50']-a.dtermBandsDb['150+'];
+      if(gap<6) out.filters.push({sev:'bad', t:`רעש גבוה ב-D-term של ${he} (פער ${gap.toFixed(0)}dB בלבד בין התנועה לרעש). זה מחמם מנועים.`, d:-15});
+      else if(gap>16) out.filters.push({sev:'ok', t:`D-term של ${he} נקי. יש מקום להוריד סינון ולקבל תגובה חדה יותר.`, d:10});
+    }
+    const pk=(a.filteredPeaks||[]).filter(p=>p.prom>7);
+    pk.forEach(p=>out.filters.push({sev:'warn', t:`שיא רעש ב-${p.hz}Hz ב-${he} עובר את הפילטרים (${p.prom}dB מעל הסביבה).`, g:-10, hz:p.hz}));
+    const st=a.step;
+    if(st && st.overshootPct!==undefined){
+      if(st.overshootPct>25) out.pids.push({sev:'bad', t:`אוברשוט ${st.overshootPct}% ב-${he}. הרחפן "קופץ" מעבר למה שביקשת.`, sl: nm==='pitch'?{pitchD:+0.1,d:+0.05}:{d:+0.1,pi:-0.05}});
+      else if(st.overshootPct>12) out.pids.push({sev:'warn', t:`אוברשוט ${st.overshootPct}% ב-${he}. מעט יותר שיכוך יעזור.`, sl: nm==='pitch'?{pitchD:+0.1}:{d:+0.05}});
+      else if(st.overshootPct<2 && st.riseTo90ms>45) out.pids.push({sev:'warn', t:`תגובה איטית ב-${he} (${st.riseTo90ms}ms ל-90%). אפשר להעלות מעקב.`, sl:{pi:+0.1}});
+      else out.pids.push({sev:'ok', t:`תגובת ${he} טובה: אוברשוט ${st.overshootPct}%, ${st.riseTo90ms}ms ל-90%.`});
+    }
+  });
+  if(ax.roll&&ax.pitch&&ax.roll.step&&ax.pitch.step&&ax.roll.step.overshootPct!==undefined&&ax.pitch.step.overshootPct!==undefined){
+    const df=ax.pitch.step.overshootPct-ax.roll.step.overshootPct;
+    if(df>10) out.pids.push({sev:'warn', t:`פיץ׳ קופץ יותר מרול ב-${df.toFixed(0)}%. העלה שיכוך פיץ׳.`, sl:{pitchD:+0.1}});
+  }
+  // noise vs throttle: rising frequency = motor noise
+  const nvt=(sum.noiseVsThrottle||[]).filter(r=>r.peaks.length);
+  if(nvt.length>=3){
+    const f0=nvt[0].peaks[0], f1=nvt[nvt.length-1].peaks[0];
+    if(f1>f0*1.4 && !d.bidir) out.mech.push({sev:'warn', t:`רעש שעולה עם הגז (${f0}→${f1}Hz) הוא רעש מנועים. RPM פילטר היה מוחק אותו בדיוק.`});
+    const flat=nvt.map(r=>r.peaks[0]).filter(f=>Math.abs(f-f0)<15).length;
+    if(flat>=3) out.mech.push({sev:'warn', t:`רעש קבוע ב-${f0}Hz בכל רמות הגז: רזוננס של מסגרת או מדחף פגום. בדוק ברגים, זרועות ומדחפים.`});
+  }
+  // RPM filter aim: a strong throttle-following peak at a constant non-harmonic ratio of eRPM => motor_poles likely wrong
+  const mc=sum.motorLineCheck;
+  if(mc && mc.offHarmonic>=3){
+    const off=mc.rows.filter(r=>!r.onHarmonic&&r.prom>6).map(r=>r.ratio);
+    const mean=off.reduce((a,b)=>a+b,0)/off.length, sd=Math.sqrt(off.reduce((a,b)=>a+(b-mean)*(b-mean),0)/off.length);
+    if(sd<0.06 && mean>0.6) out.mech.push({sev:'bad', t:`קו רעש המנועים נמצא ב-${mean.toFixed(2)}× מהתדר שה-RPM פילטר מחשב. כנראה motor_poles לא נכון (מוגדר ${sum.motorPoles}). ספור את המגנטים בפעמון של המנוע.`});
+  }
+  // remaining noise after filtering (needs gyroUnfilt): very quiet = room to filter less, loud = filter more
+  ['roll','pitch'].forEach(nm=>{ const a=ax[nm]; if(!a||a.filteredNoiseAbove100Db===undefined) return;
+    if(a.filteredNoiseAbove100Db>0) out.filters.push({sev:'warn', t:`אחרי הפילטרים עדיין נשאר רעש מעל 100Hz ב${nm==='roll'?'רול':'פיץ׳'} (${a.filteredNoiseAbove100Db}dB).`, g:-10}); });
+  // collect
+  let gD=0,dD=0; out.filters.forEach(f=>{ if(f.g) gD=Math.min(gD,f.g); if(f.d) dD=f.d<0?Math.min(dD,f.d):Math.max(dD,f.d); });
+  if(gD||dD) out.fExtra.push({g:gD,d:dD,txt:'מניתוח הבלאקבוקס'});
+  out.pids.forEach(p=>{ if(p.sl) Object.entries(p.sl).forEach(([k,v])=>out.sl[k]=(out.sl[k]||0)+v); });
+  return out;
+}
+
+/* ================= backups: one before every change, one tap to undo ================= */
+const nowStr=()=>new Date().toISOString().slice(0,16).replace('T',' ');
+function addBackup(d, text, note, kind){
+  const b={id:'b'+Date.now().toString(36), when:nowStr(), note, text, version:CONN.info&&CONN.info.version, kind:kind||'pre'};
+  d.backups=[b, ...(d.backups||[])].slice(0,30);
+  save();
+  if(NATIVE){ try{ const fn=`backup_${(d.name||'drone').replace(/[^\w\u0590-\u05FF-]+/g,'_')}_${b.when.replace(/[: ]/g,'-')}.txt`; saveToPhone(fn, new TextEncoder().encode(`# FilterPilot backup: ${note}\n# ${b.when} Betaflight ${b.version||''}\n`+text)); }catch(e){} }
+  return b;
+}
+// called after a change was saved to the FC: that backup is now "the state before the last change"
+function markApplied(d, b, what){ if(!b) return; b.appliedAt=nowStr(); b.applied=what; d.lastChangeId=b.id; save(); }
+function lastUndo(d){ return d&&(d.backups||[]).find(b=>b.appliedAt&&b.kind!=='read'); }
+function undoCard(d){
+  const b=lastUndo(d); if(!b||!NATIVE) return '';
+  const idx=d.backups.indexOf(b);
+  return `<div class="undo"><div><span class="label">השינוי האחרון</span><b>${esc(b.applied||b.note)}</b><span class="hint">${esc(b.appliedAt)}</span></div>
+    ${S.undoAsk?`<div class="row"><button class="btn sm danger" data-act="undo" data-i="${idx}">כן, החזר</button><button class="btn sm" data-act="undono">לא</button></div>`:`<button class="btn sm" data-act="undoask" ${CONN.state==='on'?'':'disabled'}>↶ בטל שינוי</button>`}</div>`;
+}
+
+/* ================= tuning history ================= */
+function histPoint(sum){
+  const a=sum.axes, g=(x,k)=>x&&x.step&&x.step[k]!==undefined?x.step[k]:null;
+  const dg=x=>x&&x.dtermBandsDb&&x.dtermBandsDb['0-50']!==null&&x.dtermBandsDb['150+']!==null? +(x.dtermBandsDb['0-50']-x.dtermBandsDb['150+']).toFixed(1):null;
+  return {ovR:g(a.roll,'overshootPct'), ovP:g(a.pitch,'overshootPct'), riseR:g(a.roll,'riseTo90ms'), riseP:g(a.pitch,'riseTo90ms'), dGap:dg(a.roll), fNoise:a.roll.filteredNoiseAbove100Db??null, sat:sum.motorSaturationPct};
+}
+function addHistory(d, sum, name){
+  const p={when:new Date().toISOString().slice(0,16).replace('T',' '), name, style:S.style, ...histPoint(sum), sliders:d.sliders||null};
+  d.history=[p, ...(d.history||[]).filter(h=>h.name!==name)].slice(0,20);
+}
+function historyCard(d){
+  const h=(d.history||[]); if(h.length<2) return '';
+  const [n,o]=h; const row=(lbl,k,unit,better)=>{ if(n[k]===null||o[k]===null||n[k]===undefined||o[k]===undefined) return '';
+    const dv=+(n[k]-o[k]).toFixed(1); const good=better==='lower'?dv<0:(better==='higher'?dv>0:Math.abs(n[k])<Math.abs(o[k]));
+    return `<tr><td class="n">${lbl}</td><td class="v was">${o[k]}${unit}</td><td class="v">${n[k]}${unit}</td><td class="v"><span class="tag ${dv===0?'':(good?'ok':'warn')}">${dv>0?'+':''}${dv}</span></td></tr>`; };
+  return `<div class="card stack"><h3>לעומת הטיסה הקודמת</h3><p class="small muted">${esc(o.when)} → ${esc(n.when)}</p>
+    <div class="tbl-wrap"><table><thead><tr><th>מדד</th><th class="v">קודם</th><th class="v">עכשיו</th><th class="v">שינוי</th></tr></thead><tbody>
+    ${row('אוברשוט רול','ovR','%','lower')}${row('אוברשוט פיץ׳','ovP','%','lower')}${row('זמן תגובה רול','riseR','ms','lower')}${row('זמן תגובה פיץ׳','riseP','ms','lower')}${row('פער D-term (נקי יותר = גבוה)','dGap','dB','higher')}${row('רעש אחרי פילטר','fNoise','dB','lower')}${row('מנועים ב-100%','sat','%','lower')}
+    </tbody></table></div></div>`;
+}
+
+/* ================= helpers ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+let tt; function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2000)}
+function copy(text, preSel){
+  const fb=()=>{const el=document.querySelector(preSel); if(el){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r)} toast('הטקסט מסומן. העתק ידנית')};
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(()=>toast('הועתק. הדבק בלשונית CLI'),fb); else fb();
+}
+function hiCli(t){return t.split('\n').map(l=>{const e=esc(l);return l.startsWith('#')?`<span class="c">${e}</span>`:e}).join('\n')}
+const propLabel=p=>(PROPS.find(x=>x[0]===p)||[p,p+'"'])[1];
+const sevTag=s=>({ok:'<span class="tag ok">תקין</span>',warn:'<span class="tag warn">לשים לב</span>',bad:'<span class="tag bad">לתקן</span>',info:'<span class="tag acc">מידע</span>'}[s]||'');
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ================= charts ================= */
+function niceTicks(min,max,n){ const span=max-min||1, step0=span/n, mag=Math.pow(10,Math.floor(Math.log10(step0))); const st=[1,2,5,10].map(m=>m*mag).find(s=>s>=step0)||mag*10; const out=[]; for(let v=Math.ceil(min/st)*st; v<=max+1e-9; v+=st) out.push(+v.toFixed(6)); return out; }
+function lineChart(el, o){
+  // o: {series:[{name,color,ys,x0,dx}], xMax, xUnit, yUnit, yFmt, ref}
+  const W=640,H=240,ml=44,mr=14,mt=10,mb=30, iw=W-ml-mr, ih=H-mt-mb;
+  const ser=o.series.filter(s=>s.ys);
+  if(!ser.length){ el.innerHTML='<p class="muted small">אין נתונים לגרף הזה בלוג.</p>'; return; }
+  let ymin=Infinity,ymax=-Infinity;
+  ser.forEach(s=>{ for(let i=0;i<s.ys.length;i++){ const x=s.x0+i*s.dx; if(x<(o.xMin||0)||x>o.xMax) continue; const v=s.ys[i]; if(v<ymin)ymin=v; if(v>ymax)ymax=v; } });
+  if(o.yMin!==undefined) ymin=o.yMin; if(o.yMax!==undefined) ymax=Math.max(o.yMax,ymax);
+  const pad=(ymax-ymin)*0.06||1; ymin-=o.yMin!==undefined?0:pad; ymax+=pad;
+  const xmin=o.xMin||0;
+  const X=x=>ml+(x-xmin)/(o.xMax-xmin)*iw, Y=y=>mt+(1-(y-ymin)/(ymax-ymin))*ih;
+  const yt=niceTicks(ymin,ymax,4), xt=niceTicks(xmin,o.xMax,6);
+  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label||'')}">`;
+  yt.forEach(v=>svg+=`<line class="gl" x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end">${o.yFmt?o.yFmt(v):v}</text>`);
+  xt.forEach(v=>svg+=`<text x="${X(v)}" y="${H-10}" text-anchor="middle">${v}${v===xt[xt.length-1]?' '+(o.xUnit||''):''}</text>`);
+  svg+=`<line class="ax" x1="${ml}" x2="${W-mr}" y1="${mt+ih}" y2="${mt+ih}"/>`;
+  if(o.ref!==undefined) svg+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(o.ref)}" y2="${Y(o.ref)}" stroke="var(--muted)" stroke-dasharray="4 4" stroke-width="1"/>`;
+  if(o.bands) o.bands.forEach(b=>{ const x1=X(Math.max(xmin,b.a)), x2=X(Math.min(o.xMax,b.b)); if(x2>x1) svg+=`<rect x="${x1}" y="${mt}" width="${x2-x1}" height="${ih}" fill="var(--accent-soft)" opacity=".6"/><text x="${(x1+x2)/2}" y="${mt+12}" text-anchor="middle">${esc(b.label)}</text>`; });
+  ser.forEach(s=>{
+    const pts=[]; const stepI=Math.max(1,Math.floor(s.ys.length/700));
+    for(let i=0;i<s.ys.length;i+=stepI){ const x=s.x0+i*s.dx; if(x<xmin||x>o.xMax) continue; pts.push(`${X(x).toFixed(1)},${Y(s.ys[i]).toFixed(1)}`); }
+    svg+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${s.color}" stroke-width="${s.w||2}" stroke-linejoin="round" stroke-linecap="round" ${s.dash?'stroke-dasharray="5 4"':''}/>`;
+  });
+  svg+=`<line class="xh" id="xh" x1="0" x2="0" y1="${mt}" y2="${mt+ih}" visibility="hidden"/><rect x="${ml}" y="${mt}" width="${iw}" height="${ih}" fill="transparent" class="hit"/></svg>`;
+  el.innerHTML=`<div class="legend">${ser.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>${svg}<div class="tip" hidden></div>`;
+  const sv=el.querySelector('svg'), tip=el.querySelector('.tip'), xh=el.querySelector('#xh');
+  const move=e=>{
+    const r=sv.getBoundingClientRect(), sx=(e.clientX-r.left)/r.width*W;
+    if(sx<ml||sx>W-mr){ tip.hidden=true; xh.setAttribute('visibility','hidden'); return; }
+    const xv=xmin+(sx-ml)/iw*(o.xMax-xmin);
+    xh.setAttribute('x1',sx); xh.setAttribute('x2',sx); xh.setAttribute('visibility','visible');
+    tip.innerHTML=`<div class="mono" style="margin-bottom:4px">${o.xFmt?o.xFmt(xv):Math.round(xv)} ${esc(o.xUnit||'')}</div>`+ser.map(s=>{const i=Math.round((xv-s.x0)/s.dx); const v=s.ys[Math.max(0,Math.min(s.ys.length-1,i))]; return `<div><span class="sw" style="background:${s.color}"></span>${esc(s.name)}: <b>${o.yFmt?o.yFmt(v):v.toFixed(1)}</b> ${esc(o.yUnit||'')}</div>`}).join('');
+    tip.hidden=false;
+    const px=(sx/W)*r.width, tw=tip.offsetWidth;
+    tip.style.left=(px+14+tw>r.width? px-tw-14 : px+14)+'px'; tip.style.top='28px';
+  };
+  sv.addEventListener('pointermove',move); sv.addEventListener('pointerdown',move);
+  sv.addEventListener('pointerleave',()=>{tip.hidden=true; xh.setAttribute('visibility','hidden');});
+}
+function hexRgb(h){ h=h.replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); const n=parseInt(h,16); return [n>>16&255,n>>8&255,n&255]; }
+function heatChart(el, heat, fmax){
+  const rows=heat.rows, df=heat.df, nb=Math.min(rows.find(r=>r)?.length||0, Math.floor(fmax/df)+1);
+  let lo=Infinity, hi=-Infinity; const all=[];
+  rows.forEach(r=>{ if(!r) return; for(let k=Math.round(20/df);k<nb;k++) all.push(r[k]); });
+  all.sort((a,b)=>a-b); lo=all[Math.floor(all.length*0.05)]; hi=all[all.length-1];
+  const c=document.createElement('canvas'); c.width=nb; c.height=rows.length;
+  const ctx=c.getContext('2d'), img=ctx.createImageData(nb,rows.length);
+  const A=hexRgb(css('--surface')||'#ffffff'), B=hexRgb(css('--heat-hi')||'#0e3d7e');
+  rows.forEach((r,ri)=>{ const y=rows.length-1-ri; for(let k=0;k<nb;k++){ const t=r? clamp((r[k]-lo)/(hi-lo),0,1):0; const tt=Math.pow(t,1.3); const o=(y*nb+k)*4; for(let ch=0;ch<3;ch++) img.data[o+ch]=Math.round(A[ch]+(B[ch]-A[ch])*tt); img.data[o+3]=255; } });
+  ctx.putImageData(img,0,0);
+  el.innerHTML=`<div class="heatwrap"></div><div class="axis-row"><span>0</span><span>${Math.round(fmax/4)}</span><span>${Math.round(fmax/2)}</span><span>${Math.round(fmax*3/4)}</span><span>${Math.round(fmax)} Hz</span></div>
+    <div class="row" style="justify-content:space-between"><span class="hint">ציר אנכי: גז 0% למטה עד 100% למעלה. שורות ריקות = לא טסת בגז הזה.</span><span class="heat-scale">שקט<i></i>רועש</span></div><div class="tip" hidden></div>`;
+  const wrap=el.querySelector('.heatwrap'); wrap.appendChild(c);
+  const tip=el.querySelector('.tip');
+  const move=e=>{ const r=c.getBoundingClientRect(); const fx=(e.clientX-r.left)/r.width, fy=(e.clientY-r.top)/r.height;
+    if(fx<0||fx>1||fy<0||fy>1){tip.hidden=true;return;}
+    const k=Math.floor(fx*nb), ri=rows.length-1-Math.floor(fy*rows.length), row=rows[ri];
+    tip.innerHTML=`גז <b>${ri*10}-${ri*10+10}%</b> · <b>${Math.round(k*df)}</b> Hz<br>${row?`עוצמה: <b>${row[k].toFixed(1)}</b> dB`:'אין נתונים בגז הזה'}`;
+    tip.hidden=false; const px=fx*r.width, tw=tip.offsetWidth; tip.style.left=(px+12+tw>r.width?px-tw-12:px+12)+'px'; tip.style.top=(fy*r.height+8)+'px'; };
+  c.addEventListener('pointermove',move); c.addEventListener('pointerdown',move); c.addEventListener('pointerleave',()=>tip.hidden=true);
+}
+
+/* ================= direct connection (Android app) ================= */
+const NATIVE = !!window.AndroidFC;
+const CONN = {state:'off', info:null, link:null, flash:null, err:null};
+const WIZ = {run:null};   // auto-tune state
+const b64e=u8=>{ let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s); };
+const b64d=s=>{ const b=atob(s), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; };
+const transport={ dataCb:null, closeCb:null, write(u8){ window.AndroidFC.write(b64e(u8)); }, onData(cb){ this.dataCb=cb; }, onClose(cb){ this.closeCb=cb; } };
+let connWaiters=[];
+window.FCNative={
+  _data(s){ if(transport.dataCb) transport.dataCb(b64d(s)); },
+  _state(st, msg){
+    if(st==='connected'){ CONN.state='linking'; CONN.err=null; CONN.kind=msg||'usb'; CONN.link=new FCLink.Link(transport, {slow:/^ble/.test(CONN.kind)}); BLE.open=false; onLinked(); }
+    else if(st==='closed'||st==='detached'){ const was=CONN.state; CONN.state='off'; CONN.link=null; if(transport.closeCb) transport.closeCb(); if(was!=='off') refresh(); }
+    else if(st==='attached'){ if(CONN.state==='off' && !WIZ.run) connectFC(); }
+    else if(st==='error'){ CONN.state='off'; CONN.err=msg||'החיבור נכשל'; refresh(); }
+  },
+  _ble(st, data){
+    if(st==='list'){ BLE.list=data; } else if(st==='scanning'){ BLE.scanning=true; BLE.list=[]; } else if(st==='done'){ BLE.scanning=false; } else if(st==='error'){ BLE.scanning=false; BLE.err=data; }
+    refresh();
+  },
+  _back(){ if(S.learn){ S.learn=false; render(); return true; } if(S.editing){ S.editing=null; render(); return true; } if(BLE.open){ BLE.open=false; window.AndroidFC.bleStop(); render(); return true; } if(S.tab!=='garage'){ S.tab='garage'; render(); return true; } return false; },
+  _ai(id, ok, text){ const p=aiPending[id]; if(!p) return; delete aiPending[id]; ok?p.resolve(text):p.reject(new Error(text)); }
+};
+const aiPending={};
+function nativeAsk(prompt){ return new Promise((resolve,reject)=>{ const id='a'+Date.now(); aiPending[id]={resolve,reject}; window.AndroidFC.askClaude(id,prompt); }); }
+function refresh(){ if(S.tab==='garage' && !S.editing && !S.learn) render(); else { const d=$('#curDrone'); if(d) render(); } }
+const BLE={open:false, scanning:false, list:[], err:null};
+function connectFC(){ if(!NATIVE) return; CONN.state='connecting'; CONN.err=null; refresh(); window.AndroidFC.connect(); }
+function reconnectFC(){ // same transport as before: Bluetooth adapters and USB bridges stay up while the FC reboots
+  if(/^ble/.test(CONN.kind||'')){ const a=window.AndroidFC.bleLast(); if(a){ window.AndroidFC.bleConnect(a); return; } }
+  window.AndroidFC.connect();
+}
+function waitConnected(ms){
+  return new Promise((resolve,reject)=>{
+    if(CONN.state==='on') return resolve();
+    const w={resolve,reject}; connWaiters.push(w);
+    // poll until identify succeeds; errors while the FC boots are expected
+    const t0=Date.now(); const tick=()=>{ if(CONN.state==='on'){ return; } if(Date.now()-t0>ms){ connWaiters=connWaiters.filter(x=>x!==w); reject(new Error('הבקר לא חזר אחרי האתחול. נתק וחבר אותו מחדש.')); return; } if(CONN.state==='off') { try{ CONN.state='connecting'; reconnectFC(); }catch(e){} } setTimeout(tick,2000); };
+    setTimeout(tick,2500);
+  });
+}
+async function onLinked(){
+  try{
+    const info=await CONN.link.identify();
+    if(info.variant!=='BTFL') throw new Error(`הבקר מריץ ${info.variant}. האפליקציה תומכת ב-Betaflight בלבד.`);
+    CONN.info=info;
+    try{ CONN.flash=await CONN.link.flashSummary(); }catch(e){ CONN.flash=null; }
+    CONN.sd=(!CONN.flash||!CONN.flash.supported)? await CONN.link.sdSummary() : null;
+    try{ CONN.motor=await CONN.link.motorConfig(); }catch(e){ CONN.motor=null; }
+    CONN.state='on';
+    matchDrone(info);
+    connWaiters.splice(0).forEach(w=>w.resolve());
+    toast(`מחובר ל-${info.name||info.board||'בקר'}`);
+  }catch(e){ CONN.state='off'; CONN.err=e.message; }
+  refresh();
+}
+function matchDrone(info){
+  const key=(info.boardId||'')+'|'+(info.name||'');
+  let d=S.drones.find(x=>x.fcKey===key);
+  if(!d){
+    const c=cur();
+    if(c && !c.fcKey && !c.sample) d=c;
+    else { d={id:'d'+Date.now().toString(36), name:info.name||info.board||'רחפן חדש', prop:5, blades:3, stator:'2207', kv:1950, cells:6, frame:'open', bidir:true, poles:14, fw:'4.5', weight:650, cond:'used', soft:true, needsSpecs:true}; S.drones.push(d); }
+    d.fcKey=key;
+  }
+  // MSP API version decides the firmware family: 1.44=4.3, 1.45=4.4, 1.46=4.5, 1.47=2025.12, 1.48+=2026.6
+  const apiMinor=+(String(info.api).split('.')[1]||0);
+  const byApi={44:'4.3',45:'4.4',46:'4.5',47:'2025.12'}[apiMinor] || (apiMinor>=48?'2026.6':null);
+  const v=parseFloat(info.version); const best=byApi||FWS.slice().reverse().find(x=>v>=parseFloat(x));
+  if(d.fw && best && parseFloat(d.fw)<2026 && parseFloat(best)>=2026) d.fwJump=true;
+  if(best) d.fw=best;
+  d.fcInfo={board:info.board||info.target||info.boardId, version:info.version, name:info.name};
+  if(CONN.motor){ d.bidir=CONN.motor.bidir; if(CONN.motor.poles) d.poles=CONN.motor.poles; if(!d.bidir) d.rpmOk=undefined; }
+  d.sample=false; S.sel=d.id; save();
+}
+function saveToPhone(name, data){ try{ const A=window.AndroidFC; if(!A.saveBegin) return A.saveFile(name,b64e(data)); const id=A.saveBegin(name); for(let i=0;i<data.length;i+=786432) A.saveChunk(id,b64e(data.subarray(i,i+786432))); return A.saveEnd(id); }catch(e){ return ''; } }
+function fmtMB(n){ return (n/1048576).toFixed(n>10485760?0:1)+'MB'; }
+function heroArt(state){
+  // quad seen from above; rotor rings tint by connection state
+  const c=state==='on'?'var(--good)':(state==='off'?'var(--muted)':'var(--accent)');
+  return `<svg class="hero-art ${state==='connecting'||state==='linking'?'spin':''}" viewBox="0 0 120 120" aria-hidden="true">
+    <g stroke="${c}" stroke-width="3" fill="none">${[[30,30],[90,30],[30,90],[90,90]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="20"/><path class="prop" d="M${x-14} ${y} L${x+14} ${y}" stroke-linecap="round"/>`).join('')}</g>
+    <path d="M42 42 78 78M78 42 42 78" stroke="var(--fg)" stroke-width="6" stroke-linecap="round"/>
+    <rect x="48" y="48" width="24" height="24" rx="6" fill="var(--surface)" stroke="var(--fg)" stroke-width="3"/>
+    <circle cx="60" cy="60" r="4" fill="${c}"/>
+  </svg>`;
+}
+function nextStep(d){
+  // the single most useful next action, by state
+  if(CONN.state!=='on') return {t:'חבר את הרחפן', d:'כבל USB-OTG מהטלפון לבקר, או מתאם בלוטות׳. בלי סוללה ובלי מדחפים.'};
+  if(d&&d.needsSpecs) return {t:'השלם את פרטי הרחפן', d:'מדחף, מנוע וסוללה. פעם אחת בלבד, וזה משפר מאוד את הכיול.', act:'edit', id:d.id, btn:'השלם פרטים'};
+  if(d&&d.lastTuneAt && (!d.lastBB || d.lastBB.when<d.lastTuneAt)) return {t:'צא לטיסת בדיקה', d:'ריחוף 30 שניות, נחיתה, נגיעה במנועים. אחר כך טיסה רגילה עם בלאקבוקס, וחבר שוב לכיול הבא.'};
+  if(CONN.flash&&CONN.flash.supported&&!CONN.flash.used) return {t:'טוס דקה עם בלאקבוקס', d:'זיכרון הבלאקבוקס ריק. טיסה של דקה עם פליפים, רולים וכמה פאנצ׳ים תיתן לאפליקציה מה לנתח. אפשר גם לכייל עכשיו לפי המפרט.'};
+  return {t:'לחץ "כיול אוטומטי"', d:'האפליקציה תוריד את הלוג, תנתח אותו, ותראה לך בדיוק מה ישתנה לפני שהיא כותבת לרחפן.'};
+}
+function blePicker(){
+  if(!BLE.open) return '';
+  return `<div class="sheet stack">
+    <div class="row" style="justify-content:space-between"><h3>מתאמי בלוטות׳ בסביבה</h3><button class="btn sm ghost" data-act="bleclose">סגור</button></div>
+    <p class="hint">SpeedyBee, בקרים עם בלוטות׳ מובנה, ומתאמי HM-10 / Nordic. הדלק את הרחפן עם סוללה.</p>
+    ${BLE.err?`<div class="note"><b>${esc(BLE.err)}</b></div>`:''}
+    ${BLE.scanning?`<div class="thinking"><span class="dot"></span><span>מחפש...</span></div>`:''}
+    <div class="stack" style="gap:8px">${BLE.list.map(x=>`<button class="ble-item" data-act="bleconnect" data-id="${esc(x.address)}"><b>${esc(x.name)}</b><span class="mono small ltr">${esc(x.address)} · ${x.rssi}dBm</span></button>`).join('')||(!BLE.scanning?'<p class="hint">לא נמצאו מכשירים.</p>':'')}</div>
+    ${!BLE.scanning?`<button class="btn sm" data-act="blescan">חפש שוב</button>`:''}
+  </div>`;
+}
+function bidirCard(){
+  const d=cur(); if(d&&d.bidir&&d.rpmOk!==false) return '';
+  return `<div class="tool-card stack"><b>הפעל RPM פילטר</b><span class="small muted">האפליקציה מפעילה DShot דו-כיווני, מאתחלת את הבקר ובודקת שכל ה-ESC עונים. אם לא, היא מחזירה את ההגדרות הקודמות לבד.</span>
+    <label class="switch"><input type="checkbox" id="bdBat"><span>הסוללה מחוברת והמדחפים <b>הוסרו</b></span></label>
+    <button class="btn sm primary" data-act="bidir">הפעל ובדוק</button></div>`;
+}
+function motorCard(){
+  const d=cur(), nm=['אחורי ימני','קדמי ימני','אחורי שמאלי','קדמי שמאלי'];
+  return `<div class="tool-card stack"><b>בדיקת מנועים</b><span class="small muted">מסובב כל מנוע לבד ב-10% לשתי שניות ומודד את ה-RPM. בודק שכל מנוע עובד ושמספר הקטבים מוגדר נכון.</span>
+    ${MT.run?`<div class="thinking"><span class="dot"></span><span>מסובב מנוע ${MT.idx+1}${nm[MT.idx]?` (${nm[MT.idx]})`:''}...</span></div><button class="btn sm danger" data-act="mtstop">עצור מיד</button>`
+      :`<label class="switch"><input type="checkbox" id="mtProps"><span><b>המדחפים הוסרו</b> והסוללה מחוברת</span></label><button class="btn sm" data-act="mtest">התחל בדיקה</button>`}
+    ${MT.err?`<div class="note"><b>${esc(MT.err)}</b></div>`:''}
+    ${MT.results&&MT.results.length&&!MT.run?`<div class="motors">${MT.results.map((m,i)=>`<div class="motor ${m.rpm>0&&m.inv<=1?'ok':'bad'}"><span class="label">מנוע ${i+1}</span><b class="mono">${m.rpm>0?m.rpm.toLocaleString():'—'}</b><span class="hint">${nm[i]||''} · RPM</span></div>`).join('')}</div>
+      <p class="small muted">צפוי בערך ${MT.expected?.toLocaleString()} RPM (${d.kv}KV × ${MT.vbat?.toFixed(1)}V × ~15%). ודא שהמנוע שהסתובב בכל שלב הוא במיקום שכתוב (תצורת Quad X של Betaflight).</p>
+      ${MT.polesHint?`<div class="note"><b>${esc(MT.polesHint)}</b></div>`:(MT.ratio?'<div class="note info"><b>מהירות המנועים תואמת את ה-KV ואת מספר הקטבים.</b></div>':'')}`:''}
+  </div>`;
+}
+function toolsBlock(){
+  const T=CONN.telem;
+  return `<details class="tools"><summary>כלים נוספים</summary><div class="stack" style="padding-top:10px">
+    <div class="row"><button class="btn sm" data-act="dlbb" ${CONN.flash&&CONN.flash.used?'':'disabled'}>רק להוריד בלאקבוקס</button><button class="btn sm" data-act="readcfg">רק לקרוא הגדרות</button><button class="btn sm" data-act="telem">בדיקת טלמטריה</button></div>
+    ${bidirCard()}
+    ${motorCard()}
+    ${T?`<div class="stack" style="gap:8px">
+      ${T.err?`<div class="note"><b>${esc(T.err)}</b></div>`:''}
+      ${T.vbat!==undefined?`<p class="small">סוללה: <b class="mono">${T.vbat.toFixed(2)}V</b> ${T.vbat<3?'<span class="tag warn">לא מחוברת</span>':''}</p>`:''}
+      ${T.motors&&T.motors.length?`<div class="motors">${T.motors.map((m,i)=>`<div class="motor ${m.invalidPct>1?'bad':'ok'}"><span class="label">מנוע ${i+1}</span><b class="mono">${m.invalidPct>=100?'אין':m.invalidPct.toFixed(1)+'%'}</b><span class="hint">שגיאות טלמטריה</span>${m.tempC?`<span class="mono small">${m.tempC}°C</span>`:''}</div>`).join('')}</div>`:''}
+      ${T.verdict?`<div class="note ${T.ok?'info':''}"><b>${esc(T.verdict)}</b></div>`:''}
+      ${T.flags&&T.flags.length?`<p class="small">מה חוסם חימוש כרגע: ${T.flags.map(f=>`<span class="tag ${/RPMFILTER|DSHOT_TELEM|MOTOR_PROTO|NOGYRO|NO_ACC_CAL|REBOOT_REQD/.test(f)?'warn':''}">${esc(({MSP:'מחובר לאפליקציה',CLI:'מצב CLI',THROTTLE:'מצערת לא באפס',ARMSWITCH:'מתג חימוש מורם',RXLOSS:'אין קליטה מהשלט',BOOTGRACE:'הבקר רק עלה',RPMFILTER:'טלמטריית RPM לא עובדת',DSHOT_TELEM:'טלמטריית RPM לא עובדת',NO_ACC_CAL:'צריך כיול מד-תאוצה',REBOOT_REQD:'נדרש אתחול',ANGLE:'הרחפן לא ישר',FAILSAFE:'פייל-סייף'})[f]||f)}</span>`).join(' ')}</p><p class="hint">"מחובר לאפליקציה" תקין כשהכבל מחובר.</p>`:''}
+    </div>`:'<p class="hint">בדיקת המנועים קוראת את הטלמטריה של ה-ESC בלי לסובב מנועים. צריך סוללה מחוברת.</p>'}
+  </div></details>`;
+}
+function connCard(){
+  if(!NATIVE) return `<div class="card stack"><div class="section-head"><div><h2>חיבור ישיר לרחפן</h2><p>באפליקציית האנדרואיד של FilterPilot מחברים את הטלפון לרחפן בכבל USB-OTG או בבלוטות׳, והכול קורה לבד: הורדת בלאקבוקס, ניתוח, כיול ושמירה בבקר.</p></div></div><p class="hint">בדף הזה אפשר לטעון קובץ בלאקבוקס ולהעתיק פקודות ל-CLI.</p></div>`;
+  const st=CONN.state, i=CONN.info, f=CONN.flash, d=cur(), busy=st==='connecting'||st==='linking';
+  const ns=nextStep(d);
+  const via=(CONN.kind||'').startsWith('ble')?'בלוטות׳':(CONN.kind==='usb-bridge'?'USB (שבב גשר)':'USB');
+  const pct=f&&f.total?Math.round(f.used/f.total*100):0;
+  return `<div class="hero state-${st}">
+    ${heroArt(st)}
+    <div class="hero-txt">
+      <span class="label">${st==='on'?'מחובר דרך '+via:(busy?'מתחבר...':'לא מחובר')}</span>
+      <h2>${st==='on'?esc(i.name||i.board||'בקר טיסה'):'FilterPilot'}</h2>
+      ${st==='on'?`<p class="mono small ltr" style="text-align:right">Betaflight ${esc(i.version)} · ${esc(i.board||i.target||i.boardId)}</p>`:'<p class="small">כיול פילטרים ו-PID ישירות מהטלפון</p>'}
+    </div>
+  </div>
+  ${updCard()}
+  ${!WIZ.run&&CONN.state==='on'?undoCard(d):''}
+  ${coachCard()}
+  ${kbPanel()}
+  ${coachEntry()}
+  ${kbEntry()}
+  ${!WIZ.run?`<div class="next"><span class="label">מה עכשיו</span><b>${ns.t}</b><span class="small">${ns.d}</span>${ns.act?`<button class="btn sm" data-act="${ns.act}" data-id="${ns.id||''}">${ns.btn}</button>`:''}</div>`:''}
+  ${CONN.err&&st!=='on'?`<div class="note"><b>${esc(CONN.err)}</b></div>`:''}
+  ${st!=='on'?`<div class="grid2">
+      <button class="btn primary big" data-act="connect" ${busy?'disabled':''}>${busy?'<span class="dot"></span> מתחבר':'חיבור בכבל USB'}</button>
+      <button class="btn big" data-act="bleopen" ${busy?'disabled':''}>חיבור בבלוטות׳</button>
+    </div>${blePicker()}`:`<div class="card stack">
+    ${f&&f.supported?`<div class="stack" style="gap:6px"><div class="row" style="justify-content:space-between"><span class="small">זיכרון בלאקבוקס</span><span class="mono small">${fmtMB(f.used)} / ${fmtMB(f.total)}</span></div><div class="progress"><i style="width:${pct}%"></i></div>${(CONN.kind||'').startsWith('ble')&&f.used>1048576?'<span class="hint">בבלוטות׳ ההורדה איטית (כ-1MB לדקה). בכבל USB זה מהיר פי כמה.</span>':''}</div>`:(CONN.sd&&CONN.sd.supported?`<div class="note info"><b>הבקר מקליט לכרטיס SD.</b> כדי לקרוא את הלוג, הבקר יעבור למצב "כונן USB" והטלפון יפתח אותו כמו דיסק און קי.<div class="row" style="margin-top:8px"><button class="btn sm" data-act="msc">פתח את כרטיס ה-SD</button></div></div>`:`<p class="hint">לבקר אין זיכרון לבלאקבוקס. הכיול יתבסס על המפרט וההגדרות.</p>`)}
+    ${d&&d.fwJump?`<div class="note"><b>הבקר עודכן ל-Betaflight 2026.6.</b> אם הגירו שלו הוא IIM-42652, ערכי ה-PID הישנים מוכפלים בפועל. אל תטוס עם הכיול הישן: החזר את סליידרי ה-PID לברירת מחדל והרץ כיול מחדש. <button class="btn sm" data-act="fwok">הבנתי</button></div>`:''}
+    ${d&&d.rpmOk===false?`<div class="note"><b>RPM פילטר מוגדר, אבל טלמטריית המנועים לא עובדת.</b> בדוק שה-ESC תומך ב-DShot דו-כיווני (Bluejay, AM32, BLHeli_32 32.7+). עד אז האפליקציה מחשבת כאילו אין RPM פילטר.</div>`:''}
+    ${wizardBlock()}
+    ${!WIZ.run?toolsBlock():''}
+  </div>`}`;
+}
+function onboarding(){
+  const steps=[['חבר','כבל USB-OTG מהטלפון לבקר, או בלוטות׳. בלי סוללה ובלי מדחפים.','M8 20h8M12 4v8M6 12h12v4a6 6 0 0 1-12 0z'],
+    ['לחץ "כיול אוטומטי"','האפליקציה מורידה את הבלאקבוקס, מנתחת, ומראה בדיוק מה ישתנה. אתה מאשר, והיא כותבת לבקר בעצמה.','M5 12l4 4 10-10'],
+    ['טוס ובדוק','ריחוף קצר ונגיעה במנועים. אחרי כל טיסה מחברים שוב, והכיול משתפר. כל שינוי נשמר עם גיבוי.','M3 17l6-6 4 4 8-8M14 7h7v7']];
+  return `<div class="onboard"><div class="onboard-in stack">
+    <h2>ככה זה עובד</h2>
+    <p class="muted">לא צריך מחשב. האפליקציה מתחברת לרחפן וכותבת את ההגדרות בעצמה.</p>
+    <ol class="ob-steps">${steps.map(([t,dd,path],i)=>`<li><span class="ob-ic"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></span><div><b>${i+1}. ${t}</b><p class="small muted">${dd}</p></div></li>`).join('')}</ol>
+    <button class="btn primary big" data-act="obdone">הבנתי, בוא נתחיל</button>
+  </div></div>`;
+}const WSTEPS=[['id','זיהוי הרחפן'],['bb','הורדת הבלאקבוקס מהבקר'],['an','ניתוח הטיסה'],['ai','ניתוח AI'],['cfg','קריאת ההגדרות וגיבוי'],['plan','הכנת השינויים']];
+const ASTEPS=[['write','כתיבה לבקר'],['save','שמירה ואתחול'],['verify','בדיקה שההגדרות נשמרו']];
+function stepRow(k,t,run){ const s=run.steps[k]||'wait'; const ic={wait:'<span class="tag">ממתין</span>',run:'<span class="tag acc">עובד...</span>',ok:'<span class="tag ok">בוצע</span>',skip:'<span class="tag">דולג</span>',err:'<span class="tag bad">נכשל</span>'}[s]; return `<li>${ic}<span>${t}${run.detail[k]?` <span class="hint">· ${esc(run.detail[k])}</span>`:''}</span></li>`; }
+/* ---------- friendly progress: what is happening, why, and how long is left ---------- */
+const STEP_INFO={
+  id:['מזהה את הבקר','בודק איזה בקר מחובר, איזו גרסת Betaflight רצה עליו וכמה מקום יש בזיכרון.'],
+  bb:['מוריד את הבלאקבוקס','הבקר הקליט את כל הטיסה: כל רעידה, כל תנועת סטיק וכל סיבוב מנוע. מעתיק את הכול לטלפון.'],
+  erase:['מנקה את זיכרון הבלאקבוקס','הלוג כבר שמור בטלפון. מפנה מקום לטיסה הבאה. בחלק מהבקרים זה לוקח עד דקה, והבקר לא עונה בזמן הזה. זה תקין.'],
+  an:['מנתח את הטיסה','מפרק את הרעידות לפי תדר, בודק איך הרחפן מגיב לסטיקים, ואם המנועים הגיעו לקצה.'],
+  ai:['Claude מנתח','שולח את סיכום הניתוח (לא את כל הקובץ) ל-Claude, שמשווה אותו לידע של טייסים מקצועיים. בדרך כלל 30 עד 60 שניות.'],
+  cfg:['קורא הגדרות ושומר גיבוי','מעתיק את כל ההגדרות שיש עכשיו בבקר, כדי שתוכל לחזור אליהן בלחיצה אחת.'],
+  plan:['מכין את השינויים','משלב את הניתוח, סגנון הטיסה ומגבלות הבטיחות לרשימת שינויים אחת.'],
+  write:['כותב לבקר','שולח את ההגדרות אחת אחרי השנייה. אם הבקר דוחה אפילו אחת, לא נשמר כלום.'],
+  save:['שומר ומאתחל את הבקר','הבקר שומר לזיכרון הקבוע ומאתחל. החיבור נעלם לכמה שניות, וזה תקין. אם אנדרואיד שואל על הרשאת USB, אשר.'],
+  verify:['בודק שהכול נשמר','קורא שוב את ההגדרות ומוודא שכל שינוי באמת נכנס.']
+};
+const BID_INFO={cfg:['שומר גיבוי','מעתיק את ההגדרות הנוכחיות, כדי שאפשר יהיה להחזיר אותן אם ה-ESC לא תומכים.'],write:['מפעיל DShot דו-כיווני','אומר לבקר לבקש מכל ESC לדווח את מהירות המנוע.'],save:STEP_INFO.save,verify:['בודק כל מנוע','שואל כל ESC מה מהירות המנוע. אם כולם עונים בלי שגיאות, ה-RPM פילטר יכול לעבוד.']};
+const TIPS=['RPM פילטר הוא השדרוג הכי משמעותי לרוב הרחפנים: פחות סינון, תגובה חדה יותר ומנועים קרירים.','מנועים חמים אחרי טיסה קצרה הם הסימן הראשון לסינון חלש מדי או ל-D גבוה מדי.','פרופ-ווש הוא הרעד שמרגישים בירידה לתוך האוויר של המדחפים עצמם. שיכוך דינמי (D Max) עוזר.','מדחף עם שריטה קטנה יכול להוסיף רעש שאף פילטר לא יעלים. כדאי להחליף לפני כיול.','שינוי אחד בכל פעם, טיסה קצרה, ובדיקה. ככה מוצאים כיול טוב הכי מהר.','הלוג הטוב ביותר לניתוח: דקה של פליפים, רולים ועצירות חדות, עם כמה פאנצ׳ים למעלה.','בגיבויים נשמרת כל ההגדרה שהייתה לפני שינוי. אפשר תמיד לחזור אחורה.','מתח לתא מתחת ל-3.5V בטיסה מעיד על סוללה עייפה, וזה משפיע גם על התחושה של הכיול.'];
+const fmtT=sec=>{ sec=Math.max(0,Math.round(sec)); return sec<60?`${sec} שניות`:`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')} דקות`; };
+function stepEst(r,k){
+  const ble=/^ble/.test(CONN.kind||''), f=CONN.flash||{};
+  if(r.steps[k]==='skip') return 0;
+  if(r.custom==='bidir') return {cfg:6,write:3,save:10,verify:5}[k]||2;
+  switch(k){
+    case 'id': return 1;
+    case 'bb': return (f.used||0)/(r.dlRate||(ble?12000:300000)) + (S.wzErase!==false&&f.used?40:0);
+    case 'an': return Math.max(2,(f.used||0)/4e6);
+    case 'ai': return (window.AndroidFC&&window.AndroidFC.hasApiKey&&window.AndroidFC.hasApiKey())?45:0;
+    case 'cfg': return ble?25:5;
+    case 'plan': return 1;
+    case 'write': return ((r.plan&&r.plan.lines.length)||20)*(ble?0.6:0.12)+2;
+    case 'save': return 10;
+    case 'verify': return ble?15:5;
+  }
+  return 2;
+}
+function phaseSteps(r){ return r.custom==='bidir'?['cfg','write','save','verify']:(r.phase==='scan'?WSTEPS.map(x=>x[0]):ASTEPS.map(x=>x[0])); }
+function progressNow(r){
+  const now=Date.now(), keys=phaseSteps(r); let done=0, left=0, curK=null;
+  keys.forEach(k=>{ const st=r.steps[k], e=stepEst(r,k), t0=r.start&&r.start[k];
+    if(st==='ok'||st==='skip'||st==='err'){ done+=r.dur&&r.dur[k]!==undefined?r.dur[k]:e; }
+    else if(st==='run'){ curK=k; const el=t0?(now-t0)/1000:0; const pg=r.prog&&r.prog[k];
+      const rem=pg>0.02? el*(1-pg)/pg : Math.max(e*0.15, e-el); done+=el; left+=rem; }
+    else left+=e; });
+  const pct=done+left>0? done/(done+left):0;
+  return {pct:Math.min(0.99,pct), left, curK, elapsed:r.t0?(now-r.t0)/1000:0};
+}
+function progressPanel(r){
+  const P=progressNow(r), k=r.sub||P.curK, info=(r.custom==='bidir'?BID_INFO:STEP_INFO)[k]||['עובד...',''];
+  const tip=TIPS[Math.floor(Date.now()/8000)%TIPS.length];
+  return `<div class="pp">
+    <span class="label">עכשיו</span>
+    <b class="pp-now" id="wzNow">${info[0]}</b>
+    <p class="small" id="wzWhy">${info[1]}</p>
+    ${r.detail[P.curK]?`<p class="small pp-detail">${esc(r.detail[P.curK])}</p>`:''}
+    <div class="progress pp-bar"><i id="wzBar" style="width:${Math.round(P.pct*100)}%"></i></div>
+    <div class="row" style="justify-content:space-between"><span class="small" id="wzEta">${P.left>1?`נשאר בערך ${fmtT(P.left)}`:'כמעט סיימתי'}</span><span class="hint" id="wzElapsed">עברו ${fmtT(P.elapsed)}</span></div>
+    <div class="tip-box"><span class="label">ידעת?</span><span class="small" id="wzTip">${tip}</span></div>
+  </div>`;
+}
+function busyBox(title, why, t0, est){
+  return `<div class="pp"><span class="label">עכשיו</span><b class="pp-now">${title}</b><p class="small">${why}</p>
+    <div class="progress pp-bar"><i data-busy="${t0}" data-est="${est}" style="width:${Math.min(95,Math.round((Date.now()-t0)/10/est))}%"></i></div>
+    <div class="row" style="justify-content:space-between"><span class="small" data-busyeta="${t0}" data-est="${est}">נשאר בערך ${fmtT(est-(Date.now()-t0)/1000)}</span><span class="hint" data-busyel="${t0}">עברו ${fmtT((Date.now()-t0)/1000)}</span></div></div>`;
+}
+setInterval(()=>{
+  document.querySelectorAll('[data-busy]').forEach(b=>{ const el=(Date.now()-+b.dataset.busy)/1000, est=+b.dataset.est; b.style.width=Math.min(95,Math.round(el/est*100))+'%'; });
+  document.querySelectorAll('[data-busyeta]').forEach(b=>{ const el=(Date.now()-+b.dataset.busyeta)/1000, est=+b.dataset.est; b.textContent=el<est?`נשאר בערך ${fmtT(est-el)}`:'עוד רגע...'; });
+  document.querySelectorAll('[data-busyel]').forEach(b=>{ b.textContent=`עברו ${fmtT((Date.now()-+b.dataset.busyel)/1000)}`; });
+},1000);
+setInterval(()=>{
+  const r=WIZ.run; if(!r||r.error||r.phase==='review'||r.phase==='done') return;
+  const bar=document.getElementById('wzBar'); if(!bar) return;
+  const P=progressNow(r); bar.style.width=Math.round(P.pct*100)+'%';
+  const eta=document.getElementById('wzEta'); if(eta) eta.textContent=P.left>1?`נשאר בערך ${fmtT(P.left)}`:'כמעט סיימתי';
+  const el=document.getElementById('wzElapsed'); if(el) el.textContent=`עברו ${fmtT(P.elapsed)}`;
+  const tp=document.getElementById('wzTip'); if(tp) tp.textContent=TIPS[Math.floor(Date.now()/8000)%TIPS.length];
+},1000);
+function wizardBlock(){
+  const r=WIZ.run, d=cur();
+  if(!r) return `<div class="stack">
+      <label class="label" for="wzStyle">סגנון טיסה</label>
+      <select id="wzStyle" class="pill" style="align-self:flex-start">${Object.entries(STYLES).map(([k,s])=>`<option value="${k}" ${k===S.style?'selected':''}>${s.name}</option>`).join('')}</select>
+      <textarea id="wzNotes" rows="2" class="inp" placeholder="מה הרגשת בטיסה האחרונה? (לא חובה) למשל: פרופ-ווש, מנועים חמים">${esc(S.aiAsk)}</textarea>
+      <label class="switch"><input type="checkbox" id="wzErase" ${S.wzErase!==false?'checked':''}><span><b>לנקות את זיכרון הבלאקבוקס אחרי ההורדה</b><br><span class="hint">הקובץ נשמר בטלפון בתיקיית Downloads/FilterPilot</span></span></label>
+      <button class="btn primary block" data-act="autotune" style="min-height:56px;font-size:1.1rem">כיול אוטומטי</button>
+      <div class="row"><button class="btn sm" data-act="dlbb" ${CONN.flash&&CONN.flash.used?'':'disabled'}>רק להוריד בלאקבוקס</button><button class="btn sm" data-act="readcfg">רק לקרוא הגדרות</button>${d&&d.backups&&d.backups.length?`<button class="btn sm" data-act="showbk">גיבויים (${d.backups.length})</button>`:''}</div>
+      ${S.showBk&&d&&d.backups?`<div class="stack">${d.backups.map((b,i)=>`<div class="row" style="justify-content:space-between;background:var(--surface-2);border-radius:10px;padding:8px 10px"><span class="small">${esc(b.when)} · ${esc(b.note||'')}${b.applied?` <span class="hint">· אחריו: ${esc(b.applied)}</span>`:''}</span><button class="btn sm" data-act="restoreask" data-i="${i}">שחזר</button></div>`).join('')}</div>`:''}
+      ${S.restoreI!==undefined&&d&&d.backups&&d.backups[S.restoreI]?`<div class="note"><b>לשחזר את הגיבוי מ-${esc(d.backups[S.restoreI].when)}?</b> כל ההגדרות בבקר יחזרו למצב הזה. <div class="row" style="margin-top:8px"><button class="btn sm danger" data-act="restore">כן, לשחזר</button><button class="btn sm" data-act="restoreno">ביטול</button></div></div>`:''}
+    </div>`;
+  const BSTEPS=[['cfg','גיבוי וקריאת הגדרות'],['write','הפעלת DShot דו-כיווני'],['save','שמירה ואתחול'],['verify','בדיקת טלמטריה מכל מנוע']];
+  let h=r.custom==='bidir'?`<h3>הפעלת RPM פילטר</h3><ul class="diag">${BSTEPS.map(([k,t])=>stepRow(k,t,r)).join('')}</ul>`
+       :`<ul class="diag">${WSTEPS.map(([k,t])=>stepRow(k,t,r)).join('')}${r.phase!=='scan'?ASTEPS.map(([k,t])=>stepRow(k,t,r)).join(''):''}</ul>`;
+  const running=!r.error && (r.phase==='scan'||r.phase==='apply') && phaseSteps(r).some(k=>r.steps[k]==='run'||!r.steps[k]);
+  if(running) h=progressPanel(r)+`<details class="tools"><summary>כל השלבים</summary>${h}</details>`;
+  if(r.error) h+=`<div class="note"><b>${esc(r.error)}</b></div><button class="btn" data-act="wzclose">סגור</button>`;
+  if(r.phase==='review' && r.plan){
+    const P=r.plan;
+    h+=`<div class="pp done-sum"><b>סיימתי לבדוק${r.t0?` (${fmtT((Date.now()-r.t0)/1000)})`:''}.</b><span class="small">${P.findings.length?`מצאתי ${P.findings.length} דברים שכדאי לדעת`:'לא מצאתי בעיות'} ו${P.changes.length?`מציע ${P.changes.length} שינויים. עבור עליהם ולחץ "החל" כשאתה מוכן.`:'אין מה לשנות.'}</span></div>
+      <h3>מה ישתנה ברחפן</h3>
+      ${P.summary?`<p>${esc(P.summary)}</p>`:''}
+      ${P.findings.length?`<ul class="diag">${P.findings.map(x=>`<li>${sevTag(x.sev)}<span>${esc(x.t)}</span></li>`).join('')}</ul>`:''}
+      ${P.changes.length?`<div class="tbl-wrap"><table class="chg"><thead><tr><th>הגדרה</th><th class="v">כרגע</th><th class="v">חדש</th></tr></thead><tbody>${P.changes.map(c=>`<tr><td class="mono ltr" style="text-align:right">${esc(c.k)}</td><td class="v was">${esc(c.from??'–')}</td><td class="v">${esc(c.to)}</td></tr>`).join('')}</tbody></table></div>`:'<p>ההגדרות הנוכחיות כבר מתאימות. אין מה לשנות.</p>'}
+      ${P.capped&&P.capped.length?`<div class="note info"><b>מגבלות בטיחות:</b> ${P.capped.map(esc).join(' · ')}</div>`:''}
+      ${P.dropped.length?`<p class="hint">לא אושרו לכתיבה (מחוץ לרשימת ההגדרות הבטוחות): ${P.dropped.map(esc).join(', ')}</p>`:''}
+      <p class="hint">גיבוי מלא של ההגדרות הקודמות נשמר. אפשר לשחזר בכל רגע.</p>
+      <div class="row">${P.changes.length?`<button class="btn primary" data-act="wzapply" style="flex:1">החל על הרחפן</button>`:''}<button class="btn" data-act="wzclose">${P.changes.length?'ביטול':'סגור'}</button></div>`;
+  }
+  if(r.phase==='done') h+=`<div class="note info"><b>${r.custom==='bidir'?'בוצע.':'הרחפן מכויל.'}</b> ${esc(r.doneMsg||'')} נתק את הכבל, חבר סוללה וצא לטיסת בדיקה קצרה עם בלאקבוקס.</div><p class="hint">לא מרגיש טוב? "בטל שינוי" במסך הראשי מחזיר את הכול בלחיצה.</p><button class="btn" data-act="wzclose">סגור</button>`;
+  return h;
+}
+function stepTime(r,k,s){ r.start=r.start||{}; r.dur=r.dur||{}; r.t0=r.t0||Date.now();
+  if(s==='run'&&!r.start[k]) r.start[k]=Date.now();
+  if((s==='ok'||s==='skip'||s==='err')&&r.dur[k]===undefined) r.dur[k]=r.start[k]?(Date.now()-r.start[k])/1000:0; }
+function wzSet(k,s,detail){ const r=WIZ.run; if(!r) return; stepTime(r,k,s); r.steps[k]=s; if(detail!==undefined) r.detail[k]=detail; refresh(); }
+
+// settings the app may write; anything else from AI is dropped
+const SAFE_KEYS=/^(gyro_lpf[12]_(type|static_hz|dyn_min_hz|dyn_max_hz)|dterm_lpf[12]_(type|static_hz|dyn_min_hz|dyn_max_hz)|dyn_notch_(count|q|min_hz|max_hz)|rpm_filter_(harmonics|min_hz|q|fade_range_hz|weights|lpf_hz)|simplified_[a-z_]+|[pidf]_(roll|pitch|yaw)|d_(min|max)_(roll|pitch|yaw)|d_max_(gain|advance)|d_min_(gain|advance)|feedforward_[a-z_]+|tpa_(rate|breakpoint|mode|low_rate|low_breakpoint)|anti_gravity_gain|iterm_relax(_cutoff|_type)?|dyn_idle_[a-z_]+|blackbox_(sample_rate|device|mode|disable_[a-z]+)|debug_mode|rates_type|(roll|pitch|yaw)_(rc_rate|srate|expo)|thr_mid|thr_expo|throttle_limit_(type|percent)|rc_smoothing_auto_factor(_throttle)?|anti_gravity_(p_gain|cutoff_hz)|thrust_linear|motor_output_limit|vbat_sag_compensation|motor_idle|dshot_idle_value|iterm_windup|throttle_boost(_cutoff)?|yaw_lowpass_hz)$/;
+function cleanLines(lines){
+  const ok=[], dropped=[];
+  lines.forEach(l=>{ l=String(l).trim(); if(!l||l.startsWith('#')||l==='save') return;
+    if(l==='simplified_tuning apply'){ ok.push(l); return; }
+    const m=l.match(/^set\s+([a-z0-9_]+)\s*=\s*([A-Za-z0-9_,.\/\-]+)$/); if(m&&SAFE_KEYS.test(m[1])) ok.push(`set ${m[1]} = ${m[2]}`); else dropped.push(l); });
+  return {ok,dropped};
+}
+/* Safety caps per session (Betaflight Autotune flyaway lesson: never loosen D-term filtering a lot at once).
+   Filter cutoffs may rise at most +15% (D-term) / +25% (gyro) over the current value, no LPF may be switched off,
+   PID sliders move at most 0.15 from the current value. */
+function capValue(k, from, to, notes){
+  const f=parseFloat(from), t=parseFloat(to); if(isNaN(f)||isNaN(t)) return to;
+  const lp=k.match(/^(gyro|dterm)_lpf[12]_(static_hz|dyn_min_hz|dyn_max_hz)$/);
+  if(lp){
+    if(t===0 && f>0){ notes.push(`${k}: לא מכבים פילטר אוטומטית (נשאר ${f})`); return String(f); }
+    if(lp[1]==='dterm' && !S.expert && f>0 && t>f){ notes.push(`${k}: לא מורידים סינון D-term אוטומטית (נשאר ${f}). אפשר במצב מומחה`); return String(f); }
+    const lim=Math.round(f*(lp[1]==='dterm'?1.15:1.25));
+    if(f>0 && t>lim){ notes.push(`${k}: הוגבל ל-${lim} (מ-${t}) כדי לא להוריד סינון בבת אחת`); return String(lim); }
+    return to;
+  }
+  const rk=k.match(/^(roll|pitch|yaw)_(rc_rate|srate|expo)$/);
+  if(rk&&S.rateCapOff) return to;   // the pilot explicitly chose a new style: rates may jump to it
+  if(rk){ const lim={rc_rate:3,srate:10,expo:20}[rk[2]]; const c=clamp(t,f-lim,f+lim); if(c!==t) notes.push(`${k}: שינוי של עד ${lim} בכל פעם (${f}→${c})`); return String(c); }
+  if(k==='thr_expo'||k==='thr_mid'){ const c=clamp(t,f-10,f+10); if(c!==t) notes.push(`${k}: עד 10 בכל פעם`); return String(c); }
+  const fm=k.match(/^simplified_(gyro|dterm)_filter_multiplier$/);
+  if(fm){ if(fm[1]==='dterm'&&!S.expert&&t>f){ notes.push(`${k}: לא מורידים סינון D-term אוטומטית (נשאר ${f})`); return String(f); }
+    const lim=f+(fm[1]==='dterm'?15:25); if(t>lim){ notes.push(`${k}: הוגבל ל-${lim}`); return String(lim); } return to; }
+  if(/^simplified_(master_multiplier|d_gain|pi_gain|feedforward_gain|i_gain|dmax_gain|d_max_gain|pitch_d_gain|pitch_pi_gain)$/.test(k)){
+    const c=clamp(t,f-15,f+15); if(c!==t) notes.push(`${k}: שינוי מוגבל ל-15 נקודות בכל פעם (${f}→${c})`); return String(c);
+  }
+  // per-step limits for the extra keys the knowledge base may touch: [max step, min, max]
+  const STEP={thrust_linear:[20,0,150], motor_output_limit:[10,50,100], motor_idle:[150,200,1500], dshot_idle_value:[150,200,1500],
+    anti_gravity_gain:[40,0,250], anti_gravity_p_gain:[50,0,250], anti_gravity_cutoff_hz:[3,2,50], iterm_windup:[20,30,100], vbat_sag_compensation:[50,0,150],
+    throttle_boost:[5,0,100], yaw_lowpass_hz:[30,50,500], iterm_relax_cutoff:[10,1,50], tpa_rate:[20,0,100], tpa_breakpoint:[200,1000,2000],
+    dyn_idle_min_rpm:[10,0,200], d_max_gain:[15,0,100], d_max_advance:[30,0,200], feedforward_jitter_factor:[5,0,20], feedforward_smooth_factor:[25,0,95], feedforward_boost:[10,0,50]};
+  if(STEP[k]){ const [st,lo,hi]=STEP[k]; const c=clamp(clamp(t,f-st,f+st),lo,hi); if(c!==t) notes.push(`${k}: שינוי מוגבל (${f}→${c})`); return String(c); }
+  return to;
+}
+function diffChanges(lines, raw){
+  const out=[]; const keep=[]; const notes=[];
+  lines.forEach(l=>{ const m=l.match(/^set ([a-z0-9_]+) = (.+)$/); if(!m){ keep.push(l); return; }
+    const from=raw[m[1]]; const to=from!==undefined?capValue(m[1],from,m[2],notes):m[2];
+    if(from!==undefined && String(from).toUpperCase()===String(to).toUpperCase()) return;
+    out.push({k:m[1],from,to}); keep.push(`set ${m[1]} = ${to}`); });
+  diffChanges.notes=notes;
+  // drop a lone "simplified_tuning apply" if no simplified_* changed
+  const anySimp=out.some(c=>c.k.startsWith('simplified_')&&!/filter/.test(c.k));
+  return {changes:out, lines: keep.filter(l=>l!=='simplified_tuning apply'||anySimp)};
+}
+function parseAIJson(text){ const a=text.indexOf('{'), b=text.lastIndexOf('}'); if(a<0||b<a) throw new Error('bad json'); return JSON.parse(text.slice(a,b+1)); }
+
+async function downloadBB(r){
+  const L=CONN.link, f=await L.flashSummary(); CONN.flash=f;
+  if(!f.supported || !f.used){ wzSet('bb','skip','אין לוג בזיכרון'); return null; }
+  wzSet('bb','run',fmtMB(f.used));
+  const tDl=Date.now();
+  const data=await L.flashRead(f.used, p=>{ r.dlPct=p; r.prog=r.prog||{}; const sec=(Date.now()-tDl)/1000; r.dlRate=sec>0.5?p*f.used/sec:r.dlRate;
+    r.prog.bb=p*(f.used/(r.dlRate||300000))/stepEst(r,'bb'); r.detail.bb=`${fmtMB(p*f.used)} מתוך ${fmtMB(f.used)}${r.dlRate?` · ${Math.round(r.dlRate/1024)}KB/s`:''}`;
+    const now=Date.now(); if(!r._t||now-r._t>500){ r._t=now; refresh(); } });
+  const d=cur(); const fname=`${(d.name||'drone').replace(/[^\w֐-׿-]+/g,'_')}_${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.bbl`;
+  saveToPhone(fname, data);
+  wzSet('bb','ok',`${fmtMB(data.length)} · נשמר כ-${fname}`);
+  return {data, fname};
+}
+async function analyzeBytes(buf, name){
+  const logs=BBL.findLogs(buf).map(L=>({...L,bytes:L.end-L.start}));
+  if(!logs.length) throw new Error('לא נמצא לוג תקין בזיכרון');
+  const idx=logs.reduce((b,L,i)=>L.bytes>logs[b].bytes?i:b,0);
+  S.bb={buf,logs,idx,name}; await new Promise(r=>setTimeout(r,30));
+  const L=logs[idx], log=BBL.decodeLog(buf,L.start,L.end,{fields:FIELDS});
+  if(log.n<500) throw new Error('הטיסה בלוג קצרה מדי לניתוח');
+  S.bb.ana=ANA.analyze(log); S.bb.loading=false;
+  const d=cur(); applyFcToDrone(d, fcFromHeaders(log.headers)); d.lastBB={when:new Date().toISOString().slice(0,16).replace('T',' '), summary:S.bb.ana.summary, name}; if(S.bb.ana.summary.eRpmLogged) d.rpmOk=S.bb.ana.summary.rpmTelemetryOk; addHistory(d, S.bb.ana.summary, name); save();
+  return S.bb.ana;
+}
+async function autoTune(){
+  const d=cur(); if(!CONN.link) return;
+  const st=$('#wzStyle'); if(st){ S.style=st.value; }
+  const nt=$('#wzNotes'); if(nt) S.aiAsk=nt.value.trim();
+  const er=$('#wzErase'); S.wzErase=er?er.checked:true; save();
+  const r=WIZ.run={phase:'scan',steps:{},detail:{}}; refresh();
+  try{
+    wzSet('id','ok',`${CONN.info.name||CONN.info.board} · BF ${CONN.info.version}`);
+    // 1. blackbox
+    let ana=null;
+    await ensureDisarmed();
+    r.pidHz=await pidHzNow();
+    const got=await downloadBB(r);
+    if(got){
+      wzSet('an','run'); ana=await analyzeBytes(got.data, got.fname); wzSet('an','ok',`${ana.flySec} שניות טיסה`);
+      if(S.wzErase){ r.sub='erase'; wzSet('bb','run','מנקה זיכרון'); const tE=Date.now(); await CONN.link.flashErase(CONN.flash&&CONN.flash.total, ()=>{ r.prog=r.prog||{}; const el=(Date.now()-tE)/1000; r.detail.bb=`מנקה זיכרון · ${Math.round(el)} שניות`; }); r.sub=null; CONN.flash=await CONN.link.flashSummary(); wzSet('bb','ok',`נשמר בטלפון, הזיכרון נוקה`); }
+    } else wzSet('an','skip','אין לוג. הכיול יתבסס על המפרט');
+    // 2. read settings (CLI). Check arming first: once in CLI Betaflight itself blocks arming.
+    await ensureDisarmed();
+    wzSet('cfg','run');
+    const diffAll=await CONN.link.cli('diff all',15000);
+    const dump=await CONN.link.cli('dump',20000);
+    const fc=fcFromDiff(dump)||{raw:{},filters:{}};
+    fc.source='usb'; applyFcToDrone(d, fc);
+    r.ready=readinessPlan(fc.raw,{fw:d.fw, pidHz:r.pidHz, flash:CONN.flash&&CONN.flash.supported, sd:CONN.sd&&CONN.sd.supported});
+    r.backup=addBackup(d, diffAll, 'לפני כיול אוטומטי');
+    save(); wzSet('cfg','ok',`${Object.keys(fc.raw).length} הגדרות, גיבוי נשמר`);
+    // 3. AI
+    let ai=null;
+    if(ana && window.AndroidFC.hasApiKey()){
+      wzSet('ai','run','Claude מנתח...');
+      try{ ai=parseAIJson(await nativeAsk(aiPrompt(d, fc))); d.lastAI={when:new Date().toISOString().slice(0,16).replace('T',' '), data:ai}; save(); wzSet('ai','ok'); }
+      catch(e){ wzSet('ai','err', e.message.slice(0,120)+' · ממשיך בלי AI'); }
+    } else wzSet('ai','skip', ana?'אין מפתח API (בהגדרות)':'אין לוג');
+    // 4. plan
+    wzSet('plan','run');
+    let lines=[], findings=[], summary='';
+    if(ai && Array.isArray(ai.cli)){
+      lines=ai.cli; summary=ai.summary||''; findings=(ai.diagnosis||[]).map(x=>({sev:x.severity,t:x.text}));
+    } else {
+      const R0=ana?bbRules(ana.summary,d):null;
+      const R=compute(d,S.style,S.env,[],R0?R0.fExtra:null);
+      lines=cliFull(d,R,S.style,'cli').split('\n');
+      const base={...(d.sliders||STYLES[S.style].pid)}; if(R0) Object.entries(R0.sl).forEach(([k,v])=>base[k]=clamp(+(base[k]+v).toFixed(2),0,2));
+      lines=lines.concat(cliPid(d,base).split('\n'));
+      if(R0) findings=[...R0.log,...R0.filters,...R0.pids,...R0.mech].map(x=>({sev:x.sev,t:x.t}));
+      summary=`כיול ל${STYLES[S.style].name} לפי ${ana?'ניתוח הבלאקבוקס, ':''}מפרט הרחפן וההגדרות הנוכחיות.`;
+    }
+    // setup for the next log: switch on whatever the analysis needs
+    if(r.ready&&r.ready.fixes.length){ lines=lines.concat(r.ready.fixes.map(f=>`set ${f.k} = ${f.to}`)); findings=findings.concat(r.ready.fixes.map(f=>({sev:'info',t:`הכנה ללוג הבא: ${f.why} (${f.k} = ${f.to})`}))); }
+    if(r.ready) findings=findings.concat(r.ready.notes.map(t=>({sev:'warn',t})));
+    if(d.bidir===false || (fc.raw.dshot_bidir&&/OFF/i.test(fc.raw.dshot_bidir))) findings.push({sev:'info',t:'RPM פילטר כבוי. אפשר להפעיל ולבדוק אותו אוטומטית תחת "כלים נוספים" ← "הפעל RPM פילטר".'});
+    const cl=cleanLines(lines), dc=diffChanges(cl.ok, fc.raw);
+    r.plan={summary, findings, changes:dc.changes, lines:dc.lines, dropped:cl.dropped, capped:diffChanges.notes||[]};
+    r.phase='review'; wzSet('plan','ok',`${dc.changes.length} שינויים`);
+  }catch(e){ r.error=e.message==='disconnected'?'החיבור לבקר נותק. חבר את הכבל ונסה שוב.':e.message; refresh(); }
+}
+async function ensureDisarmed(){
+  // the link may already be in CLI mode (MSP unavailable there); CLI itself blocks arming
+  if(CONN.link.mode!=='msp') return;
+  const st=await CONN.link.status().catch(()=>null);
+  if(st && st.armed) throw new Error('הרחפן חמוש! נטרל אותו (Disarm) לפני כתיבת הגדרות.');
+}
+async function wzApply(){
+  const r=WIZ.run, d=cur(); if(!r||!r.plan) return;
+  r.phase='apply'; refresh();
+  try{
+    await ensureDisarmed();
+    wzSet('write','run');
+    const errs=await CONN.link.applySets(r.plan.lines, p=>{ r.prog=r.prog||{}; r.prog.write=p; r.detail.write=`${Math.round(p*r.plan.lines.length)} מתוך ${r.plan.lines.length} הגדרות`; refresh(); });
+    if(errs.length){ wzSet('write','err',`${errs.length} שגיאות: ${errs.map(e=>e.line).join('; ')}`); await CONN.link.exitCli(); CONN.state='off'; CONN.link=null; throw new Error('הבקר דחה חלק מההגדרות, אז לא שמרתי כלום. הבקר אותחל עם ההגדרות הקודמות.'); }
+    wzSet('write','ok');
+    wzSet('save','run'); await CONN.link.save(); CONN.state='off'; CONN.link=null;
+    await waitConnected(25000); wzSet('save','ok');
+    wzSet('verify','run');
+    const dump=await CONN.link.cli('dump',20000); const fc=fcFromDiff(dump);
+    const miss=r.plan.changes.filter(c=>!/^simplified_/.test(c.k) && fc && fc.raw[c.k]!==undefined && String(fc.raw[c.k]).toUpperCase()!==String(c.to).toUpperCase());
+    fc.source='usb'; applyFcToDrone(d,fc); save();
+    await CONN.link.exitCli();
+    if(miss.length) wzSet('verify','err',`${miss.length} הגדרות לא תואמות: ${miss.map(m=>m.k).join(', ')}`);
+    else wzSet('verify','ok','הכול נשמר');
+    d.lastTuneAt=nowStr(); d.lastTuneTs=Date.now(); markApplied(d, r.backup, r.plan.summary||'שינוי הגדרות'); save();
+    r.phase='done'; r.doneMsg=`${r.plan.changes.length} הגדרות עודכנו. טיסה ראשונה: ריחוף של 30 שניות, נחיתה, ומיד לגעת במנועים. אם אי אפשר להחזיק אצבע 5 שניות, חבר שוב ובחר "שחזר" בגיבוי האחרון.`; refresh();
+  }catch(e){ r.error=e.message; refresh(); }
+}
+/* ================= readiness: what the app needs switched on to measure properly ================= */
+// raw = settings from `dump`; returns lines to set + human explanations
+function readinessPlan(raw, ctx){
+  const fixes=[], notes=[], set=(k,v,why)=>{ if(raw[k]===undefined) return; if(String(raw[k]).toUpperCase()===String(v).toUpperCase()) return; fixes.push({k,from:raw[k],to:v,why}); };
+  const fw=parseFloat(ctx.fw||'4.5');
+  // 1. blackbox device: onboard flash or SD card
+  if(raw.blackbox_device!==undefined && /NONE|SERIAL/i.test(raw.blackbox_device)){
+    if(ctx.flash) set('blackbox_device','SPIFLASH','הבלאקבוקס היה כבוי. מפעיל הקלטה לזיכרון הפלאש של הבקר');
+    else if(ctx.sd) set('blackbox_device','SDCARD','הבלאקבוקס היה כבוי. מפעיל הקלטה לכרטיס ה-SD');
+    else notes.push('לבקר אין זיכרון לבלאקבוקס, אז אין לוגים לניתוח. הכיול יתבסס על המפרט.');
+  }
+  // 2. record only while armed (ALWAYS fills the flash on the bench)
+  set('blackbox_mode','NORMAL','הקלטה רק כשהרחפן חמוש, כדי לא למלא את הזיכרון סתם');
+  // 3. ~2 kHz logging: enough to see motor noise, still a few minutes of flash
+  if(ctx.pidHz){ const div=Math.max(0,Math.min(4,Math.round(Math.log2(ctx.pidHz/2000)))); set('blackbox_sample_rate',['1/1','1/2','1/4','1/8','1/16'][div],`קצב הקלטה של כ-${Math.round(ctx.pidHz/Math.pow(2,div)/100)/10}kHz, כדי לראות רעש מנועים`); }
+  // 4. fields the analysis needs must not be disabled
+  ['gyro','gyrounfilt','rpm','motors','setpoint','pids','rc','debug'].forEach(f=>set('blackbox_disable_'+f,'OFF', f==='gyrounfilt'?'הקלטת ג׳יירו לפני פילטר, כדי למדוד כמה הפילטרים מנקים':(f==='rpm'?'הקלטת מהירות המנועים, כדי לבדוק שה-RPM פילטר מכוון':'שדה שהניתוח צריך')));
+  // 5. 4.3/4.4 log the unfiltered gyro only through debug_mode GYRO_SCALED
+  if(fw<4.5 && raw.debug_mode!==undefined && !/GYRO_SCALED/i.test(raw.debug_mode)) set('debug_mode','GYRO_SCALED','בגרסה הזו ג׳יירו לפני פילטר נרשם רק במצב דיבאג GYRO_SCALED');
+  return {fixes, notes};
+}
+const ARM_FLAGS={
+  old:['NOGYRO','FAILSAFE','RXLOSS','BADRX','BOXFAILSAFE','RUNAWAY','CRASH','THROTTLE','ANGLE','BOOTGRACE','NOPREARM','LOAD','CALIB','CLI','CMS','BST','MSP','PARALYZE','GPS','RESCUE_SW','RPMFILTER','REBOOT_REQD','DSHOT_BBANG','NO_ACC_CAL','MOTOR_PROTO','ARMSWITCH'],
+  v45:['NOGYRO','FAILSAFE','RXLOSS','NOT_DISARMED','BOXFAILSAFE','RUNAWAY','CRASH','THROTTLE','ANGLE','BOOTGRACE','NOPREARM','LOAD','CALIB','CLI','CMS','BST','MSP','PARALYZE','GPS','RESCUE_SW','DSHOT_TELEM','REBOOT_REQD','DSHOT_BBANG','NO_ACC_CAL','MOTOR_PROTO','ARMSWITCH']
+};
+function armFlagNames(st){
+  if(!st||!st.armingFlags) return [];
+  const api=+(String(CONN.info&&CONN.info.api||'1.46').split('.')[1]||46);
+  if(api>=47) return []; // 2025.12+ moved bits; decode only versions we know exactly
+  const tbl=api>=46?ARM_FLAGS.v45:ARM_FLAGS.old, out=[];
+  for(let b=0;b<tbl.length;b++) if(st.armingFlags.flags&(1<<b)) out.push(tbl[b]);
+  return out;
+}
+async function pidHzNow(){ try{ const st=await CONN.link.status(); return st.cycleUs?Math.round(1e6/st.cycleUs):null; }catch(e){ return null; } }
+
+/* ---------- guided: switch on bidirectional DShot (RPM filter), test it, revert if the ESCs don't answer ---------- */
+async function bidirWizard(){
+  const d=cur(); const r=WIZ.run={phase:'apply',steps:{},detail:{},custom:'bidir'}; refresh();
+  const step=(k,s,t)=>{ stepTime(r,k,s); r.steps[k]=s; if(t!==undefined) r.detail[k]=t; refresh(); };
+  let old=null;
+  try{
+    if(CONN.link.mode!=='msp') throw new Error('נתק וחבר את הרחפן ונסה שוב.');
+    await ensureDisarmed();
+    const an=await CONN.link.analog(); if(an.vbat<3) throw new Error('חבר סוללה לרחפן (בלי מדחפים!). בלי סוללה ה-ESC כבויים ואי אפשר לבדוק טלמטריה.');
+    step('cfg','run');
+    const diffAll=await CONN.link.cli('diff all',15000), dump=await CONN.link.cli('dump',20000); const fc=fcFromDiff(dump)||{raw:{}};
+    r.backup=addBackup(d, diffAll, 'לפני הפעלת RPM פילטר');
+    old={bidir:fc.raw.dshot_bidir, proto:fc.raw.motor_pwm_protocol, harm:fc.raw.rpm_filter_harmonics};
+    step('cfg','ok',`פרוטוקול ${old.proto}, DShot דו-כיווני ${old.bidir}`);
+    const lines=['set dshot_bidir = ON'];
+    if(!/DSHOT/i.test(old.proto||'')) lines.push('set motor_pwm_protocol = DSHOT600');
+    if(old.harm!==undefined && +old.harm===0) lines.push(`set rpm_filter_harmonics = ${(d.frame==='whoop'||d.prop<=2)?1:(d.blades===2?2:3)}`);
+    step('write','run');
+    const errs=await CONN.link.applySets(lines);
+    if(errs.length){ await CONN.link.exitCli(); CONN.state='off'; CONN.link=null; throw new Error('הבקר לא קיבל את ההגדרה: '+errs[0].msg); }
+    step('write','ok',lines.map(l=>l.replace('set ','')).join(', '));
+    step('save','run'); await CONN.link.save(); CONN.state='off'; CONN.link=null; await waitConnected(25000); step('save','ok');
+    step('verify','run','קורא טלמטריה מכל מנוע...');
+    await new Promise(res=>setTimeout(res,1500));
+    let worst=[];
+    for(let k=0;k<10;k++){ const t=await CONN.link.motorTelemetry(); t.forEach((m,i)=>worst[i]=Math.max(worst[i]||0,m.invalidPct)); await new Promise(res=>setTimeout(res,200)); }
+    if(worst.length && worst.every(v=>v<=1)){
+      d.bidir=true; d.rpmOk=true; markApplied(d, r.backup, 'הפעלת RPM פילטר'); save();
+      step('verify','ok',`כל ${worst.length} המנועים עונים (שגיאות ≤1%)`);
+      r.phase='done'; r.doneMsg='RPM פילטר פעיל ונבדק. הכיול האוטומטי הבא ינצל אותו: פחות סינון, תגובה חדה יותר, מנועים קרירים.'; refresh(); return;
+    }
+    // revert
+    step('verify','err',`טלמטריה לא תקינה: ${worst.map((v,i)=>`מנוע ${i+1}: ${v>=100?'אין':v.toFixed(0)+'%'}`).join(', ')}`);
+    const back=[`set dshot_bidir = ${old.bidir||'OFF'}`]; if(old.proto) back.push(`set motor_pwm_protocol = ${old.proto}`); if(old.harm!==undefined) back.push(`set rpm_filter_harmonics = ${old.harm}`);
+    const e2=await CONN.link.applySets(back); if(!e2.length){ await CONN.link.save(); } else { await CONN.link.exitCli(); }
+    CONN.state='off'; CONN.link=null; await waitConnected(25000).catch(()=>{});
+    d.rpmOk=false; save();
+    throw new Error('ה-ESC לא מחזירים טלמטריה, אז החזרתי את ההגדרות הקודמות. כדי להשתמש ב-RPM פילטר צריך קושחת ESC שתומכת בזה: Bluejay (ל-BLHeli_S), AM32, או BLHeli_32 בגרסה 32.7 ומעלה. אפשר לצרוב אותה ב-ESC Configurator.');
+  }catch(e){ r.error=e.message; refresh(); }
+}
+
+/* ---------- guided: motor test (props off). Spins each motor briefly and reads its RPM ---------- */
+const MT={run:false, abort:false, results:null, idx:-1};
+async function motorTest(){
+  const d=cur(); MT.run=true; MT.abort=false; MT.results=[]; MT.idx=-1; MT.err=null; refresh();
+  const L=CONN.link;
+  try{
+    if(L.mode!=='msp') throw new Error('נתק וחבר את הרחפן ונסה שוב.');
+    await ensureDisarmed();
+    const an=await L.analog(); if(an.vbat<3) throw new Error('חבר סוללה (בלי מדחפים!) כדי שהמנועים יוכלו להסתובב.');
+    MT.vbat=an.vbat;
+    const n=(await L.motorTelemetry()).length||4;
+    for(let i=0;i<n && !MT.abort;i++){
+      MT.idx=i; refresh();
+      const v=new Array(8).fill(1000); v[i]=1100;            // 10% command, well below hover
+      const t0=Date.now(); let rpm=0, inv=100;
+      while(Date.now()-t0<2200 && !MT.abort){ await L.setMotors(v); await new Promise(r=>setTimeout(r,150));
+        if(Date.now()-t0>1200){ const t=await L.motorTelemetry(); if(t[i]){ rpm=Math.max(rpm,t[i].rpm); inv=Math.min(inv,t[i].invalidPct); } } }
+      await L.setMotors(new Array(8).fill(1000));
+      MT.results.push({rpm, inv});
+      await new Promise(r=>setTimeout(r,400));
+    }
+    // poles sanity: unloaded rpm ~ KV * V * duty (10% command above ~5.5% idle)
+    const exp=d.kv*MT.vbat*(0.055+0.945*0.1);
+    MT.expected=Math.round(exp);
+    const ok=MT.results.filter(x=>x.rpm>0);
+    if(ok.length){ const ratio=ok.reduce((a,x)=>a+x.rpm,0)/ok.length/exp; MT.ratio=+ratio.toFixed(2);
+      if(ratio>1.1&&ratio<1.3) MT.polesHint=`ה-RPM גבוה בכ-${Math.round((ratio-1)*100)}% מהצפוי. ייתכן שלמנוע יש 12 קטבים ולא ${d.poles}. ספור את המגנטים בפעמון.`;
+      else if(ratio>0.75&&ratio<0.9) MT.polesHint=`ה-RPM נמוך בכ-${Math.round((1-ratio)*100)}% מהצפוי. ייתכן שלמנוע יש 14 קטבים ולא ${d.poles}. ספור את המגנטים בפעמון.`; }
+  }catch(e){ MT.err=e.message; }
+  finally{ try{ await L.setMotors(new Array(8).fill(1000)); }catch(e){} MT.run=false; MT.idx=-1; refresh(); }
+}
+
+async function runTelemetry(){
+  const d=cur(); CONN.telem={}; refresh();
+  try{
+    if(CONN.link.mode!=='msp') throw new Error('הבקר במצב CLI. נתק וחבר אותו מחדש.');
+    await ensureDisarmed();
+    const an=await CONN.link.analog(); CONN.telem.vbat=an.vbat;
+    CONN.telem.flags=armFlagNames(await CONN.link.status());
+    let samples=[];
+    for(let k=0;k<5;k++){ samples.push(await CONN.link.motorTelemetry()); await new Promise(r=>setTimeout(r,200)); }
+    const last=samples[samples.length-1]||[];
+    CONN.telem.motors=last.map((m,i)=>({...m, invalidPct:Math.max(...samples.map(s=>s[i]?s[i].invalidPct:100))}));
+    if(!last.length){ CONN.telem.verdict='הבקר לא החזיר נתוני מנועים.'; }
+    else if(an.vbat<3){ CONN.telem.verdict='חבר סוללה ובדוק שוב. בלי סוללה ה-ESC כבויים ואין טלמטריה.'; }
+    else if(CONN.telem.motors.every(m=>m.invalidPct<=1)){ CONN.telem.ok=true; CONN.telem.verdict='טלמטריית ה-RPM תקינה בכל המנועים. ה-RPM פילטר יכול לעבוד.'; d.rpmOk=true; save(); }
+    else if(CONN.telem.motors.every(m=>m.invalidPct>=100)){ CONN.telem.verdict='אין טלמטריה מאף מנוע. או ש-DShot דו-כיווני כבוי, או שה-ESC לא תומך (צריך Bluejay, AM32 או BLHeli_32 32.7+).'; if(d.bidir){ d.rpmOk=false; save(); } }
+    else { CONN.telem.verdict='חלק מהמנועים מחזירים שגיאות טלמטריה. בדוק חיבורי ESC והלחמות. ה-RPM פילטר לא יעבוד טוב במנוע עם שגיאות.'; d.rpmOk=false; save(); }
+  }catch(e){ CONN.telem={err:e.message}; }
+  refresh();
+}
+async function quickRead(){
+  const d=cur(); try{
+    await ensureDisarmed(); toast('קורא הגדרות...');
+    const diffAll=await CONN.link.cli('diff all',15000), dump=await CONN.link.cli('dump',20000);
+    const fc=fcFromDiff(dump); fc.source='usb'; applyFcToDrone(d,fc);
+    addBackup(d, diffAll, 'קריאה ידנית', 'read');
+    save(); await CONN.link.exitCli(); toast('ההגדרות נקראו ונשמר גיבוי');
+  }catch(e){ toast(e.message); }
+  refresh();
+}
+// lines may be a function(raw) -> {lines, findings} so a plan can be built relative to the current values
+async function applyLinesDirect(lines, label, findings0){
+  const d=cur(); if(!CONN.link){ toast('הרחפן לא מחובר'); return; }
+  let cl=typeof lines==='function'?null:cleanLines(lines), findings=findings0||[];
+  S.tab='garage'; const r=WIZ.run={phase:'scan',steps:{},detail:{}}; refresh();
+  try{
+    wzSet('id','ok',CONN.info.name||CONN.info.board); wzSet('bb','skip'); wzSet('an','skip'); wzSet('ai','skip');
+    await ensureDisarmed();
+    wzSet('cfg','run'); const diffAll=await CONN.link.cli('diff all',15000), dump=await CONN.link.cli('dump',20000);
+    const fc=fcFromDiff(dump)||{raw:{}}; r.backup=addBackup(d, diffAll, 'לפני: '+label); wzSet('cfg','ok','גיבוי נשמר');
+    if(!cl){ const out=lines(fc.raw); cl=cleanLines(out.lines); findings=out.findings||findings; }
+    const dc=diffChanges(cl.ok, fc.raw); S.rateCapOff=false;
+    r.plan={summary:label, findings, changes:dc.changes, lines:dc.lines, dropped:cl.dropped, capped:diffChanges.notes||[]}; r.phase='review'; wzSet('plan','ok',`${dc.changes.length} שינויים`);
+  }catch(e){ r.error=e.message; refresh(); }
+}
+async function restoreBackup(i){
+  const d=cur(), b=d.backups[i]; S.restoreI=undefined;
+  const r=WIZ.run={phase:'apply',steps:{id:'ok',bb:'skip',an:'skip',ai:'skip',cfg:'skip',plan:'ok'},detail:{plan:'שחזור גיבוי'}}; refresh();
+  try{
+    await ensureDisarmed();
+    wzSet('write','run');
+    if(b.version && CONN.info && b.version!==CONN.info.version) throw new Error(`הגיבוי נשמר בגרסה ${b.version} והבקר בגרסה ${CONN.info.version}. Betaflight אוסר להחזיר גיבוי לגרסה אחרת, כי זה משבש הגדרות בלי אזהרה.`);
+    // keep the current state too, so a restore can itself be undone
+    try{ const cur0=await CONN.link.cli('diff all',15000); r.backup=addBackup(d, cur0, 'לפני שחזור של '+(b.note||b.when)); }catch(e){}
+    const lines=['defaults nosave', ...b.text.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')&&l!=='save'&&l!=='defaults nosave'&&!/^batch /.test(l))];
+    const errs=await CONN.link.applySets(lines, p=>{ r.detail.write=Math.round(p*100)+'%'; refresh(); });
+    if(errs.length){ wzSet('write','err',`${errs.length} שורות נדחו: ${errs.slice(0,3).map(e=>e.line).join('; ')}`); await CONN.link.exitCli(); CONN.state='off'; CONN.link=null; throw new Error('השחזור בוטל ולא נשמר כלום. הבקר אותחל עם ההגדרות שהיו לפני.'); }
+    wzSet('write','ok');
+    wzSet('save','run'); await CONN.link.save(); CONN.state='off'; CONN.link=null; await waitConnected(25000); wzSet('save','ok');
+    wzSet('verify','skip'); markApplied(d, r.backup, 'שחזור: '+(b.note||b.when)); r.phase='done'; r.doneMsg='הגיבוי שוחזר. אם זה לא מה שרצית, "בטל שינוי" יחזיר את המצב שהיה רגע לפני.'; refresh();
+  }catch(e){ r.error=e.message; refresh(); }
+}
+function apiKeyCard(){
+  if(!NATIVE) return '';
+  const has=window.AndroidFC.hasApiKey();
+  return `<div class="card stack"><h3>ניתוח AI</h3>
+    <p class="small muted">${has?'מפתח API של Anthropic שמור בטלפון. Claude ינתח כל בלאקבוקס בכיול האוטומטי.':'כדי ש-Claude ינתח את הבלאקבוקס, הכנס מפתח API מ-console.anthropic.com. בלי מפתח, הכיול משתמש במנוע המובנה.'}</p>
+    ${has?`<div class="row"><span class="tag ok">מפתח שמור</span><button class="btn sm danger" data-act="delkey">מחק מפתח</button></div>`:`<input id="apiKey" type="password" class="inp" style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px" placeholder="sk-ant-..." autocomplete="off"><button class="btn" data-act="savekey">שמור מפתח</button>`}
+  </div>`;
+}
+
+const dlbbRun=()=>(async()=>{ S.tab='bb'; S.ai=null; S.bb={loading:true,msg:'מוריד מהרחפן...',pct:5,name:''}; render();
+        const r={steps:{},detail:{}}; WIZ.run=null;
+        try{ const L=CONN.link; const f=await L.flashSummary(); const tD=Date.now(); const data=await L.flashRead(f.used,p=>{ S.bb.pct=Math.round(p*100); const sec=(Date.now()-tD)/1000, rate=sec>0.5?p*f.used/sec:0; S.bb.msg=`מוריד מהרחפן: ${fmtMB(p*f.used)} מתוך ${fmtMB(f.used)}${rate?` · נשאר בערך ${fmtT((f.used-p*f.used)/rate)}`:''}`; const now=Date.now(); if(!r._t||now-r._t>400){ r._t=now; render(); } });
+          const d=cur(); const fname=`${(d.name||'drone').replace(/[^\w\u0590-\u05FF-]+/g,'_')}_${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.bbl`;
+          saveToPhone(fname, data);
+          S.bb.msg='מנתח...'; render(); await analyzeBytes(data,fname); render(); toast('הלוג נשמר בטלפון ונותח');
+        }catch(e){ S.bb={err:e.message,name:''}; render(); } })();
+/*@EXTRA*/
+/* ================= views ================= */
+function render(){
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected', !S.learn && b.dataset.tab===S.tab));
+  $('#learnBtn').setAttribute('aria-pressed', S.learn);
+  const d=cur(); $('#curDrone').textContent = (NATIVE&&CONN.state==='on'?'● ':'')+(d ? d.name : 'אין רחפן'); $('#curDrone').style.color = NATIVE&&CONN.state==='on'?'var(--good)':'';
+  const m=$('#main');
+  m.innerHTML = (NATIVE&&!S.obSeen ? onboarding() : '') + (S.learn ? vLearn() : ({garage:vGarage, bb:vBB, tune:vTune, pid:vProfiles, field:vField, osd:vOsd}[S.tab])());
+  if(!S.learn && S.tab==='bb') drawBBCharts();
+  if(!S.learn && S.tab==='osd') osdBindDrag();
+}
+function dronePicker(){
+  return `<div class="picker" role="group" aria-label="בחירת רחפן">${S.drones.map(d=>`<button class="pill" data-act="pick" data-id="${d.id}" aria-pressed="${d.id===S.sel}">${esc(d.name)}</button>`).join('')}<button class="pill" data-act="new">+ חדש</button></div>`;
+}
+function noDrone(){ return `<section class="view"><div class="card empty">קודם צריך להוסיף רחפן.<br><br><button class="btn primary" data-act="new">+ רחפן חדש</button></div></section>`; }
+
+function droneCard(d){
+  return `<div class="drone ${d.id===S.sel?'sel':''}" data-act="pick" data-id="${d.id}" role="button" tabindex="0">
+    <div class="drone-top"><div><h3>${esc(d.name)}</h3><span class="muted small">${esc(FRAMES[d.frame])}</span></div>
+      <div class="row" style="gap:4px;justify-content:flex-end">${d.sample?'<span class="tag">דוגמה</span>':''}${d.fc?'<span class="tag acc">מחובר</span>':''}${d.bidir?'<span class="tag ok">RPM</span>':'<span class="tag warn">בלי RPM</span>'}</div></div>
+    <div class="specs">
+      <div class="spec"><b>${esc(propLabel(d.prop).replace(/ \(.*\)/,''))}</b><span>${d.blades} להבים</span></div>
+      <div class="spec"><b>${esc(d.stator)}</b><span>מנוע</span></div>
+      <div class="spec"><b>${d.kv}</b><span>KV</span></div>
+      <div class="spec"><b>${d.cells}S</b><span>סוללה</span></div>
+    </div>
+    ${d.fc?`<span class="hint">הגדרות נקראו מהרחפן ${esc(d.fc.when||'')}${d.fc.fwText?' · '+esc(d.fc.fwText.slice(0,40)):''}</span>`:''}
+    <div class="row" style="gap:8px">
+      <button class="btn sm primary" data-act="tuneit" data-id="${d.id}">כייל עכשיו</button>
+      <button class="btn sm" data-act="edit" data-id="${d.id}">עריכה</button>
+    </div>
+  </div>`;
+}
+function vGarage(){
+  if(S.editing) return vForm();
+  return `<section class="view">
+    ${connCard()}
+    <div class="section-head"><div><h2>הרחפנים שלי</h2><p>${NATIVE?'כל רחפן שמתחבר נשמר כאן אוטומטית עם ההגדרות והגיבויים שלו.':'שומרים כל רחפן פעם אחת. בשטח רק בוחרים ומכיילים.'}</p></div>
+      <button class="btn primary" data-act="new">+ רחפן חדש</button></div>
+    ${S.drones.length?`<div class="drones">${S.drones.map(droneCard).join('')}</div>`:`<div class="card empty">עוד אין רחפנים. הוסף את הראשון עם מידות המדחף, המנוע והסוללה.</div>`}
+    ${S.drones.some(d=>d.sample)?`<p class="muted small">הרחפנים המסומנים "דוגמה" הם להמחשה. אפשר לערוך אותם או למחוק.</p>`:''}
+    ${remoteCard()}
+    ${apiKeyCard()}
+    ${updFooter()}
+    ${NATIVE?`<div class="card stack"><h3>מצב מומחה</h3><p class="small muted">ברירת המחדל לא מורידה סינון D-term אוטומטית, כי זו הסיבה הנפוצה למנועים שרופים ולאיבוד שליטה. במצב מומחה מותר להוריד עד 15% בכל פעם.</p><label class="switch"><input type="checkbox" data-act="expert" ${S.expert?'checked':''}><span>מצב מומחה</span></label></div>`:''}
+    <div class="card stack">
+      <h3>גיבוי והעברה בין מכשירים</h3>
+      <p class="muted small">הרשימה נשמרת בדפדפן הזה. כדי להעביר לטלפון או למחשב אחר: העתק גיבוי, ובמכשיר השני הדבק אותו כאן.</p>
+      <div class="row"><button class="btn sm" data-act="export">העתק גיבוי</button><button class="btn sm" data-act="importshow">ייבוא מגיבוי</button></div>
+      <div id="importBox" hidden class="stack"><textarea id="importTxt" rows="4" class="inp mono ltr" placeholder='[{"name":...}]'></textarea>
+      <button class="btn sm primary" data-act="import">טען רחפנים</button></div>
+      <pre class="cli" id="exportPre" hidden></pre>
+    </div>
+  </section>`;
+}
+function vForm(){
+  const d = S.editing;
+  const opt=(arr,val)=>arr.map(([v,l])=>`<option value="${v}" ${String(v)===String(val)?'selected':''}>${l}</option>`).join('');
+  return `<section class="view">
+    <div class="section-head"><div><h2>${d.id?'עריכת רחפן':'רחפן חדש'}</h2><p>הנתונים האלה קובעים באילו תדרים יש רעש ואיך לסנן אותו.</p></div></div>
+    <form class="card form" id="droneForm">
+      <div class="field full"><label for="f_name">שם הרחפן</label><input id="f_name" required value="${esc(d.name)}" placeholder='למשל: 5" פריסטייל אדום'></div>
+      <div class="field"><label for="f_prop">גודל מדחף</label><select id="f_prop">${opt(PROPS,d.prop)}</select></div>
+      <div class="field"><label for="f_blades">מספר להבים</label><select id="f_blades">${opt([[2,'2 להבים'],[3,'3 להבים'],[4,'4 להבים'],[5,'5 להבים']],d.blades)}</select></div>
+      <div class="field"><label for="f_stator">גודל מנוע (סטטור)</label><input id="f_stator" value="${esc(d.stator)}" placeholder="2207" inputmode="numeric"><span class="hint">4 ספרות: קוטר וגובה במ"מ</span></div>
+      <div class="field"><label for="f_kv">KV של המנוע</label><input id="f_kv" type="number" min="100" max="60000" value="${d.kv}" inputmode="numeric"></div>
+      <div class="field"><label for="f_cells">סוללה (תאים)</label><select id="f_cells">${opt([1,2,3,4,5,6,8].map(n=>[n,n+'S']),d.cells)}</select></div>
+      <div class="field"><label for="f_weight">משקל טיסה (גרם)</label><input id="f_weight" type="number" min="10" max="5000" value="${d.weight||''}" inputmode="numeric"></div>
+      <div class="field"><label for="f_frame">סוג מסגרת</label><select id="f_frame">${opt(Object.entries(FRAMES),d.frame)}</select></div>
+      <div class="field"><label for="f_cond">מצב הרחפן</label><select id="f_cond">${opt(Object.entries(CONDS),d.cond)}</select></div>
+      <div class="field"><label for="f_fw">גרסת Betaflight</label><select id="f_fw">${opt(FWS.map(v=>[v,v]),d.fw)}</select></div>
+      <div class="field"><label for="f_poles">קטבים במנוע</label><select id="f_poles">${opt([[14,'14 (רוב מנועי 5" ומעלה)'],[12,'12 (מנועי ווּפ ומיקרו)']],d.poles)}</select></div>
+      <label class="switch field"><input type="checkbox" id="f_bidir" ${d.bidir?'checked':''}><span><b>DShot דו-כיווני (RPM פילטר)</b><br><span class="hint">ה-ESC שולח מהירות מנוע לבקר. מומלץ מאוד.</span></span></label>
+      <label class="switch field"><input type="checkbox" id="f_soft" ${d.soft?'checked':''}><span><b>בקר על גומיות בידוד</b><br><span class="hint">Soft-mount מפחית רעידות מהמסגרת</span></span></label>
+      <div class="row field full" style="justify-content:space-between">
+        <div class="row"><button class="btn primary" type="submit">שמור רחפן</button><button class="btn ghost" type="button" data-act="cancel">ביטול</button></div>
+        ${d.id?`<button class="btn danger" type="button" data-act="delask">מחק</button>`:''}
+      </div>
+      <div class="field full note" id="delConfirm" hidden><span>למחוק את "${esc(d.name)}"? אי אפשר לבטל.</span><div class="row" style="margin-top:8px"><button class="btn sm danger" type="button" data-act="del">כן, למחוק</button><button class="btn sm" type="button" data-act="delno">לא</button></div></div>
+    </form>
+  </section>`;
+}
+
+/* ---------- blackbox ---------- */
+function fcCard(d){
+  const fc=d.fc; if(!fc) return '';
+  const F=fc.filters, pids=fc.pids;
+  const kv=[];
+  if(fc.fwText) kv.push(['קושחה',fc.fwText.replace(/\s*\(.*$/,'')]);
+  if(fc.board) kv.push(['בקר',fc.board]);
+  if(F.gyro_lpf1_dyn) kv.push(['Gyro LPF1',F.gyro_lpf1_dyn.join('–')+' Hz']);
+  if(F.gyro_lpf2!==undefined) kv.push(['Gyro LPF2',F.gyro_lpf2+' Hz']);
+  if(F.dterm_lpf1_dyn) kv.push(['D-term LPF1',F.dterm_lpf1_dyn.join('–')+' Hz']);
+  if(F.dyn_notch_count!==undefined||F.dyn_notch_min_hz!==undefined) kv.push(['Dyn Notch',`${F.dyn_notch_count??'?'}× ${F.dyn_notch_min_hz??'?'}–${F.dyn_notch_max_hz??'?'}`]);
+  if(F.rpm_filter_harmonics!==undefined) kv.push(['RPM',`${F.rpm_filter_harmonics}H min ${F.rpm_filter_min_hz??'?'}`]);
+  if(F.dshot_bidir!==undefined) kv.push(['DShot דו-כיווני',/^(1|on)$/i.test(F.dshot_bidir)?'ON':'OFF']);
+  return `<div class="card stack">
+    <div class="section-head"><div><h3>ההגדרות שנקראו מ${esc(d.name)}</h3><p class="small">מקור: ${fc.source==='blackbox'?'קובץ בלאקבוקס':'פקודת diff'} · ${esc(fc.when||'')}</p></div></div>
+    <div class="kv">${kv.map(([k,v])=>`<div><span>${esc(k)}</span><b title="${esc(v)}">${esc(v)}</b></div>`).join('')}</div>
+    ${pids?`<div class="tbl-wrap"><table><thead><tr><th>ציר</th><th class="v">P</th><th class="v">I</th><th class="v">D</th><th class="v">D max</th><th class="v">FF</th></tr></thead><tbody>${['רול','פיץ׳','יאו'].map((n,a)=>`<tr><td class="n">${n}</td><td class="v">${pids[a].P??'–'}</td><td class="v">${pids[a].I??'–'}</td><td class="v">${pids[a].D??'–'}</td><td class="v">${pids[a].DM??'–'}</td><td class="v">${pids[a].F??'–'}</td></tr>`).join('')}</tbody></table></div>`:''}
+  </div>`;
+}
+function vBB(){
+  const d=cur(); if(!d) return noDrone();
+  const B=S.bb;
+  let body='';
+  if(B && B.loading){
+    body=`<div class="card stack"><div class="thinking"><span class="dot"></span><span>${esc(B.msg||'מפענח את הקובץ...')}</span></div><div class="progress"><i style="width:${B.pct||10}%"></i></div></div>`;
+  } else if(B && B.err){
+    body=`<div class="note"><b>לא הצלחתי לקרוא את הקובץ.</b> ${esc(B.err)}</div>`;
+  }
+  const A=B&&B.ana;
+  let results='';
+  if(A){
+    const sum=A.summary, R=bbRules(sum,d);
+    const axI={roll:0,pitch:1,yaw:2}[S.bbAxis];
+    results=`
+    ${B.logs.length>1?`<div class="card stack"><span class="label">הקובץ מכיל ${B.logs.length} טיסות</span><div class="picker">${B.logs.map((L,i)=>`<button class="pill" data-act="bblog" data-i="${i}" aria-pressed="${i===B.idx}">טיסה ${i+1} · ${(L.bytes/1024).toFixed(0)}KB</button>`).join('')}</div></div>`:''}
+    <div class="card stack">
+      <div class="section-head"><div><h2>תוצאות הניתוח</h2><p>${esc(B.name)} · ${A.dur} שניות, מתוכן ${A.flySec} בטיסה · הקלטה ב-<span class="mono">${A.fs}</span>Hz</p></div></div>
+      <div class="result-head">
+        <div class="gauge"><span class="label">אוברשוט רול</span><div class="val">${sum.axes.roll.step.overshootPct!==undefined?sum.axes.roll.step.overshootPct+'%':'–'}</div><span class="muted small">${sum.axes.roll.step.riseTo90ms?sum.axes.roll.step.riseTo90ms+'ms ל-90%':'אין מספיק תנועות סטיק'}</span></div>
+        <div class="gauge"><span class="label">אוברשוט פיץ׳</span><div class="val">${sum.axes.pitch.step.overshootPct!==undefined?sum.axes.pitch.step.overshootPct+'%':'–'}</div><span class="muted small">${sum.axes.pitch.step.riseTo90ms?sum.axes.pitch.step.riseTo90ms+'ms ל-90%':'אין מספיק תנועות סטיק'}</span></div>
+        <div class="gauge"><span class="label">מנועים ב-100%</span><div class="val">${sum.motorSaturationPct}%</div><span class="muted small">${sum.motorSaturationPct>2?'גבוה':'תקין'}</span></div>
+      </div>
+      <h3>מה מצאתי</h3>
+      <ul class="diag">${[...R.log,...R.filters,...R.pids,...R.mech].map(x=>`<li>${sevTag(x.sev)}<span>${esc(x.t)}</span></li>`).join('')||'<li><span>לא נמצאו בעיות בולטות.</span></li>'}</ul>
+      <div class="row">
+        ${R.fExtra.length?`<button class="btn" data-act="bb2filters">החל על הפילטרים</button>`:''}
+        ${Object.keys(R.sl).length?`<button class="btn" data-act="bb2pid">החל על ה-PID</button>`:''}
+      </div>
+    </div>
+    <div id="aiWrap">${aiCard(d)}</div>
+    <div class="card stack">
+      <div class="cli-bar"><h3>רעש ג׳יירו לפי תדר</h3>
+        <div class="seg" style="min-width:230px">${['roll','pitch','yaw'].map(k=>`<button data-act="bbaxis" data-k="${k}" aria-pressed="${S.bbAxis===k}">${{roll:'רול',pitch:'פיץ׳',yaw:'יאו'}[k]}</button>`).join('')}</div></div>
+      <p class="small muted">כל שיא בגרף הוא רעידה בתדר קבוע. מעל ~100Hz זה רעש של מנועים ומסגרת, ובו הפילטרים צריכים לטפל.</p>
+      <div class="chart" id="chSpec"></div>
+    </div>
+    ${A.heat?`<div class="card stack"><h3>רעש לפי גז ${A.heat.src==='unfiltered'?'(לפני פילטר)':'(אחרי פילטר)'}</h3><p class="small muted">קו שזז ימינה כשהגז עולה = רעש מנועים. קו אנכי קבוע = רזוננס של המסגרת.</p><div id="chHeat"></div></div>`:''}
+    <div class="card stack"><h3>תגובת צעד (Step Response)</h3><p class="small muted">איך הרחפן מגיב כשמזיזים סטיק. אידאלי: עולה מהר ל-1.0 ונשאר שם. קפיצה מעל 1.0 = אוברשוט.</p><div class="chart" id="chStep"></div></div>
+    <div class="card stack"><h3>רעש D-term</h3><p class="small muted">ה-D מגביר רעש. רעש גבוה כאן מחמם מנועים.</p><div class="chart" id="chD"></div></div>
+    ${historyCard(cur())}
+    <div class="card stack"><h3>המספרים</h3><div class="tbl-wrap"><table><thead><tr><th>ציר</th><th class="v">אוברשוט</th><th class="v">50%</th><th class="v">90%</th><th>שיאי רעש (Hz)</th></tr></thead><tbody>
+      ${['roll','pitch','yaw'].map(k=>{const a=sum.axes[k];return `<tr><td class="n">${{roll:'רול',pitch:'פיץ׳',yaw:'יאו'}[k]}</td><td class="v">${a.step.overshootPct!==undefined?a.step.overshootPct+'%':'–'}</td><td class="v">${a.step.riseTo50ms??'–'} ms</td><td class="v">${a.step.riseTo90ms??'–'} ms</td><td class="mono ltr">${(a.rawNoisePeaks||[]).map(p=>p.hz).join(', ')||'–'}</td></tr>`}).join('')}
+    </tbody></table></div></div>`;
+  }
+  return `<section class="view">
+    <div class="section-head"><div><h2>בלאקבוקס וחיבור לרחפן</h2><p>טוענים את הלוג מהרחפן, והאפליקציה קוראת ממנו את ההגדרות ומנתחת את הטיסה.</p></div></div>
+    ${dronePicker()}
+    ${NATIVE?(CONN.state==='on'?`<button class="btn primary block" data-act="dlbb" ${CONN.flash&&CONN.flash.used?'':'disabled'}>${CONN.flash&&CONN.flash.used?`הורד מהרחפן (${fmtMB(CONN.flash.used)})`:'אין לוג בזיכרון הרחפן'}</button>`:`<button class="btn primary block" data-act="connect">התחבר לרחפן כדי להוריד לוג</button>`):''}
+    <label class="drop" id="drop" for="bbFile">
+      <input type="file" id="bbFile" accept=".bbl,.bfl,.txt,.BBL,.BFL,.TXT">
+      <h3>גרור לכאן קובץ בלאקבוקס, או לחץ לבחירה</h3>
+      <span class="muted small">קבצי BBL / BFL / TXT מ-Betaflight 4.2 ומעלה. הניתוח נעשה כאן במכשיר.</span>
+      <span class="btn primary sm">בחר קובץ</span>
+    </label>
+    ${S.mscNote?`<div class="note info"><b>הבקר במצב כונן USB.</b> לחץ "בחר קובץ", בחר את כונן ה-USB ברשימה ואת קובץ ה-BFL האחרון (בתיקייה LOGS). כשתסיים, נתק וחבר את הכבל כדי לחזור למצב רגיל.</div>`:''}
+    ${body}
+    ${results}
+    ${fcCard(d)}
+    <div class="card stack">
+      <h3>דרכים להעביר נתונים מהרחפן</h3>
+      <div class="ways">
+        <div class="way"><span class="tag ok">עובד עכשיו</span><b>קובץ בלאקבוקס</b><span class="small muted">בקונפיגורטור: Blackbox › Activate Mass Storage, או Save flash to file. בטלפון: SpeedyBee App › Blackbox › הורדה. ההגדרות נקראות מהקובץ אוטומטית.</span></div>
+        <div class="way"><span class="tag ok">עובד עכשיו</span><b>הדבקת diff all</b><span class="small muted">בלשונית CLI כתוב <span class="code-inline">diff all</span>, העתק את התוצאה והדבק למטה.</span></div>
+        ${NATIVE?`<div class="way"><span class="tag ok">עובד</span><b>חיבור ישיר USB / בלוטות׳</b><span class="small muted">האפליקציה קוראת וכותבת לבקר בעצמה. מתחברים בלשונית "הרחפן".</span></div>`:`<div class="way"><span class="tag acc">באפליקציה</span><b>חיבור ישיר USB / בלוטות׳</b><span class="small muted">קריאה וכתיבה ישירה לבקר, כמו בקונפיגורטור, זמינה באפליקציית האנדרואיד.</span></div>`}
+      </div>
+      <label class="label" for="diffTxt">הדבק כאן diff all</label>
+      <textarea id="diffTxt" rows="4" class="inp mono ltr" placeholder="# version&#10;# Betaflight / STM32F7X2 (S7X2) 4.5.1 ...&#10;set gyro_lpf1_dyn_min_hz = 250"></textarea>
+      <button class="btn" data-act="diff">קרא הגדרות</button>
+    </div>
+  </section>`;
+}
+function aiCard(d){
+  const ai=S.ai||{state:'idle'};
+  let out='';
+  if(ai.state==='thinking') out=`${ai.text?'<div class="thinking"><span class="dot"></span><span>Claude כותב את ההמלצות...</span></div>':busyBox('Claude מנתח את הטיסה','קורא את הספקטרום, את תגובת הצעד ואת ההגדרות שלך, ומשווה לידע של טייסים מקצועיים.',ai.t0||Date.now(),50)}${ai.text?`<pre class="cli" style="white-space:pre-wrap;max-height:200px">${esc(ai.text.slice(-1200))}</pre>`:''}<button class="btn sm" data-act="aistop">עצור</button>`;
+  else if(ai.state==='error') out=`<div class="note"><b>${esc(ai.err)}</b></div>`;
+  else if(ai.state==='done' && ai.data){
+    const x=ai.data;
+    out=`<div class="ai-out">
+      ${x.summary?`<p>${esc(x.summary)}</p>`:''}
+      ${Array.isArray(x.diagnosis)&&x.diagnosis.length?`<ul class="diag">${x.diagnosis.map(g=>`<li>${sevTag(g.severity)}<span>${esc(g.text)}</span></li>`).join('')}</ul>`:''}
+      ${x.pid_sliders?`<div class="kv">${SLIDERS.filter(s=>x.pid_sliders[s[0]]!==undefined).map(s=>`<div><span>${s[1]}</span><b>${(+x.pid_sliders[s[0]]).toFixed(2)}</b></div>`).join('')}</div>`:''}
+      ${Array.isArray(x.cli)&&x.cli.length?`<pre class="cli" id="aiPre">${hiCli(x.cli.join('\n'))}</pre><div class="row">${NATIVE&&CONN.state==='on'?`<button class="btn primary" data-act="applyAI" style="flex:1">החל על הרחפן</button>`:''}<button class="btn ${NATIVE&&CONN.state==='on'?'':'primary'}" data-act="aicopy" style="flex:1">העתק פקודות</button>${x.pid_sliders?`<button class="btn" data-act="ai2pid">העבר לסליידרי PID</button>`:''}</div>`:''}
+      ${Array.isArray(x.next_steps)&&x.next_steps.length?`<h3>הצעדים הבאים</h3><ol class="steps">${x.next_steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:''}
+    </div>`;
+  }
+  return `<div class="card stack">
+    <div class="section-head"><div><h2>ניתוח AI</h2><p>Claude קורא את הנתונים מהלוג, את מפרט הרחפן ואת ההגדרות הנוכחיות, וממליץ על פילטרים ו-PID.</p></div></div>
+    <div class="row"><label class="label" for="aiStyle">סגנון טיסה</label><select id="aiStyle" class="pill">${Object.entries(STYLES).map(([k,s])=>`<option value="${k}" ${k===S.style?'selected':''}>${s.name}</option>`).join('')}</select></div>
+    <textarea id="aiAsk" rows="2" class="inp" placeholder="מה הרגשת בטיסה? למשל: פרופ-ווש בירידות, מנועים חמימים (לא חובה)">${esc(S.aiAsk)}</textarea>
+    <button class="btn primary" data-act="ai" ${ai.state==='thinking'?'disabled':''}>נתח עם AI</button>
+    <p class="hint" id="aiHint">${NATIVE?(window.AndroidFC.hasApiKey()?'הניתוח משתמש במפתח ה-API ששמרת.':'כדי להשתמש ב-AI, שמור מפתח API בלשונית "הרחפן".'):'הניתוח משתמש בחשבון Claude שלך. בפעם הראשונה תתבקש לאשר.'}</p>
+    ${out}
+  </div>`;
+}
+function drawBBCharts(){
+  const A=S.bb&&S.bb.ana; if(!A) return;
+  const ax={roll:0,pitch:1,yaw:2}[S.bbAxis], o=A.axes[ax];
+  const fmax=Math.min(A.fs/2, 1000);
+  const spec=$('#chSpec');
+  if(spec){
+    const ser=[];
+    if(o.unf) ser.push({name:'לפני פילטר', color:'var(--s-pitch)', ys:o.unf.db, x0:0, dx:o.unf.df});
+    if(o.gyro) ser.push({name:o.unf?'אחרי פילטר':'ג׳יירו (אחרי פילטר)', color:'var(--s-roll)', ys:o.gyro.db, x0:0, dx:o.gyro.df});
+    const d=cur(), R=compute(d,S.style,S.env,[]);
+    lineChart(spec,{series:ser, xMax:fmax, xUnit:'Hz', yUnit:'dB', yFmt:v=>v.toFixed(0), label:'gyro spectrum'});
+  }
+  const st=$('#chStep');
+  if(st){
+    const cols=['var(--s-roll)','var(--s-pitch)','var(--s-yaw)'], nm=['רול','פיץ׳','יאו'];
+    const ser=A.axes.map((a,i)=>a.step&&a.step.curve?{name:nm[i],color:cols[i],ys:a.step.curve,x0:0,dx:1000/A.fs}:null).filter(Boolean);
+    lineChart(st,{series:ser,xMax:300,xUnit:'ms',yMin:0,yMax:1.3,ref:1,yFmt:v=>v.toFixed(2),label:'step response'});
+  }
+  const dd=$('#chD');
+  if(dd){
+    const cols=['var(--s-roll)','var(--s-pitch)','var(--s-yaw)'], nm=['רול','פיץ׳','יאו'];
+    lineChart(dd,{series:A.axes.map((a,i)=>a.dterm?{name:nm[i],color:cols[i],ys:a.dterm.db,x0:0,dx:a.dterm.df}:null).filter(Boolean),xMax:fmax,xUnit:'Hz',yUnit:'dB',yFmt:v=>v.toFixed(0),label:'dterm spectrum'});
+  }
+  const hh=$('#chHeat'); if(hh&&A.heat) heatChart(hh,A.heat,fmax);
+}
+
+async function loadFile(file){
+  const d=cur();
+  S.bb={loading:true,msg:'קורא את הקובץ...',pct:10,name:file.name}; S.ai=null; render();
+  try{
+    const buf=new Uint8Array(await file.arrayBuffer());
+    const logs=BBL.findLogs(buf).map(L=>({...L,bytes:L.end-L.start}));
+    if(!logs.length) throw new Error('זה לא נראה כמו קובץ בלאקבוקס של Betaflight.');
+    const idx=logs.reduce((b,L,i)=>L.bytes>logs[b].bytes?i:b,0);
+    S.bb={...S.bb,buf,logs,idx}; await decodeIdx(idx);
+  }catch(e){ S.bb={err:e.message||String(e),name:file.name}; render(); }
+}
+const FIELDS=['loopIteration','time','gyroADC[0]','gyroADC[1]','gyroADC[2]','gyroUnfilt[0]','gyroUnfilt[1]','gyroUnfilt[2]','setpoint[0]','setpoint[1]','setpoint[2]','setpoint[3]','axisD[0]','axisD[1]','axisD[2]','rcCommand[3]','motor[0]','motor[1]','motor[2]','motor[3]','motor[4]','motor[5]','motor[6]','motor[7]','eRPM[0]','eRPM[1]','eRPM[2]','eRPM[3]','eRPM[4]','eRPM[5]','eRPM[6]','eRPM[7]','debug[0]','debug[1]','debug[2]'];
+async function decodeIdx(i){
+  const B=S.bb; B.loading=true; B.idx=i; B.msg='מפענח את הטיסה...'; B.pct=35; render();
+  await new Promise(r=>setTimeout(r,40));
+  const L=B.logs[i];
+  const log=BBL.decodeLog(B.buf,L.start,L.end,{fields:FIELDS});
+  if(log.n<200) { B.loading=false; B.err=null; B.ana=null; B.msg=''; render(); toast('הטיסה הזו קצרה מדי לניתוח'); return; }
+  B.msg='מחשב ספקטרום ותגובת צעד...'; B.pct=70; render();
+  await new Promise(r=>setTimeout(r,40));
+  B.ana=ANA.analyze(log); B.loading=false;
+  const d=cur(); applyFcToDrone(d, fcFromHeaders(log.headers)); d.lastBB={when:new Date().toISOString().slice(0,16).replace('T',' '), summary:B.ana.summary, name:B.name}; if(B.ana.summary.eRpmLogged) d.rpmOk=B.ana.summary.rpmTelemetryOk; addHistory(d, B.ana.summary, B.name);
+  d.sample=false; save(); render(); toast('ההגדרות נקראו מהלוג ונשמרו ברחפן');
+}
+
+/* ---------- AI ---------- */
+let sampleFn=null, aiCtl=null;
+if(window.claude && window.claude.use){ window.claude.use('sample').then(f=>{ sampleFn=f; const h=$('#aiHint'); if(!f&&h) h.textContent='ניתוח AI זמין כשפותחים את הדף ב-claude.ai. ההמלצות למעלה עובדות גם בלי AI.'; }).catch(()=>{}); }
+function aiPrompt(d){
+  const sum=S.bb.ana.summary, fc=d.fc||{};
+  const R=compute(d,S.style,S.env,[]);
+  const payload={
+    drone:{name:d.name, propInches:d.prop, blades:d.blades, motorStator:d.stator, kv:d.kv, cells:d.cells, weightGrams:d.weight, frame:d.frame, condition:d.cond, bidirDshot:d.bidir, motorPoles:d.poles, firmware:fc.fwText||('Betaflight '+d.fw)},
+    flightStyle:STYLES[S.style].name+' ('+S.style+')',
+    pilotNotes:S.aiAsk||'',
+    currentSettings:{pids:fc.pids||null, filters:fc.filters||null},
+    blackboxAnalysis:sum,
+    ruleBasedBaseline:{gyroFilterMultiplier:R.g, dtermFilterMultiplier:R.dt, dynNotch:R.notch, rpm:R.rpm}
+  };
+  return `You are an expert Betaflight FPV drone tuner. Analyse this blackbox summary and recommend filter and PID changes for the pilot's flight style.
+
+Notes on the data: spectra are Welch PSD in dB of gyro (deg/s) and D-term; "rawNoisePeaks" come from unfiltered gyro when available, else filtered. Step response is from Wiener deconvolution of setpoint→gyro (overshootPct, riseTo50ms, riseTo90ms). noiseVsThrottle lists the strongest peaks per 10% throttle band. sampleRate limits what frequencies are visible (Nyquist).
+
+Rules:
+- Be conservative: change sliders by at most ±0.15 per session. Prefer one or two clear changes.
+- Mechanical issues (bent props, loose frame) first when the data suggests them.
+- Use Betaflight ${d.fw} CLI names. For PIDs use the simplified sliders (simplified_master_multiplier etc. in percent, ${fwGE(d.fw,2025)?'simplified_d_max_gain':'simplified_dmax_gain'}) followed by "simplified_tuning apply". For filters you may use simplified_gyro_filter_multiplier / simplified_dterm_filter_multiplier and dyn_notch_* / rpm_filter_* values. End the cli with "save".
+- Only use "set <name> = <value>" lines for filter, PID, TPA, anti-gravity, iterm_relax, dyn_idle, feedforward, rpm and blackbox settings. Never change ports, receivers, modes, motor protocol or resources.
+- Write all human-readable text in Hebrew, short and plain, for a hobby pilot.
+
+Reply with ONLY one JSON object of this shape:
+{"summary":"2-3 sentences","diagnosis":[{"severity":"ok|warn|bad","text":"..."}],"pid_sliders":{"master":1.0,"d":1.0,"pi":1.0,"ff":1.0,"dmax":1.0,"i":1.0,"pitchD":1.0,"pitchPI":1.0},"cli":["set ... = ...","simplified_tuning apply","save"],"next_steps":["..."]}
+pid_sliders are the full recommended slider values (1.0 = Betaflight default). Base them on the current values if known.
+
+DATA:
+${JSON.stringify(payload)}`;
+}
+function updAI(){ const w=$('#aiWrap'); if(w) w.innerHTML=aiCard(cur()); }
+async function runAI(){
+  const d=cur();
+  if(!S.bb||!S.bb.ana){ toast('קודם טען קובץ בלאקבוקס'); return; }
+  const ta=$('#aiAsk'); if(ta) S.aiAsk=ta.value.trim();
+  const st=$('#aiStyle'); if(st){ S.style=st.value; save(); }
+  if(NATIVE){
+    if(!window.AndroidFC.hasApiKey()){ S.ai={state:'error',err:'כדי להשתמש ב-AI, שמור מפתח API בלשונית "הרחפן".'}; updAI(); return; }
+    S.ai={state:'thinking',text:'',t0:Date.now()}; updAI();
+    try{ const data=parseAIJson(await nativeAsk(aiPrompt(d))); S.ai={state:'done',data}; d.lastAI={when:new Date().toISOString().slice(0,16).replace('T',' '), data}; save(); }
+    catch(e){ S.ai={state:'error',err:'הניתוח נכשל: '+e.message}; }
+    updAI(); return;
+  }
+  if(!sampleFn){ S.ai={state:'error',err:'ניתוח AI זמין רק כשהדף פתוח ב-claude.ai. ההמלצות שלמעלה וכל הגרפים עובדים גם בלי זה.'}; updAI(); return; }
+  aiCtl=new AbortController();
+  S.ai={state:'thinking',text:'',t0:Date.now()}; updAI();
+  let last=0;
+  try{
+    const data=await sampleFn.json(aiPrompt(d),{signal:aiCtl.signal, modelTier:'complex', onText:({text})=>{ S.ai.text=text; const now=Date.now(); if(now-last>700){ last=now; updAI(); } }});
+    if(!data||typeof data!=='object') throw {code:'invalid_json'};
+    S.ai={state:'done',data};
+    d.lastAI={when:new Date().toISOString().slice(0,16).replace('T',' '), data}; save();
+  }catch(e){
+    const map={cancelled:'הניתוח נעצר.', not_granted:'הניתוח לא אושר. אפשר לאשר אותו בתפריט ההרשאות של הדף.', sampling_disabled:'Claude לא זמין לחשבון הזה.', rate_limited:'יותר מדי בקשות כרגע. נסה שוב בעוד כמה דקות.', invalid_json:'התשובה לא הגיעה בפורמט תקין. נסה שוב.', refused:'הבקשה נדחתה. נסה לנסח את ההערות אחרת.', prompt_too_large:'הנתונים גדולים מדי לשליחה.'};
+    S.ai={state:'error',err:map[e&&e.code]||'משהו השתבש בחיבור. נסה שוב.'};
+  }
+  updAI();
+}
+
+/* ---------- filters ---------- */
+function vTune(){
+  const d=cur(); if(!d) return noDrone();
+  const bbx = S.useBB && d.lastBB ? bbRules(d.lastBB.summary,d).fExtra : null;
+  const R=compute(d,S.style,S.env,[],bbx);
+  const cli=cliFull(d,R,S.style,S.out);
+  const F=(d.fc&&d.fc.filters)||{};
+  const was=(v)=>v===undefined||v===null?'–':v;
+  const gPct=(R.g-50)/150*100, dPct=(R.dt-50)/150*100;
+  return `<section class="view">
+    <div class="stack"><span class="label">1 · רחפן</span>${dronePicker()}</div>
+    <div class="stack"><span class="label">2 · סגנון טיסה</span>
+      <div class="styles">${Object.entries(STYLES).map(([k,s])=>`<button class="style" data-act="style" data-k="${k}" aria-pressed="${k===S.style}"><b>${s.name}</b><span>${s.desc}</span><div class="meter"><i style="inset-inline-start:calc(${s.lvl*100}% - 2px)"></i></div><div class="meter-cap"><span>חד</span><span>חלק</span></div></button>`).join('')}</div>
+    </div>
+    <div class="stack"><span class="label">3 · תנאי טיסה היום</span>
+      <div class="seg">${Object.entries(ENVS).map(([k,e])=>`<button data-act="env" data-k="${k}" aria-pressed="${k===S.env}">${e.name}</button>`).join('')}</div>
+      ${d.lastBB?`<label class="switch"><input type="checkbox" id="useBB" ${S.useBB?'checked':''}><span><b>לשלב את ניתוח הבלאקבוקס האחרון</b><br><span class="hint">${esc(d.lastBB.name||'')} · ${esc(d.lastBB.when)}</span></span></label>`:''}
+    </div>
+    <div class="card stack">
+      <div class="section-head"><div><h2>ההמלצה ל${esc(d.name)}</h2><p>${STYLES[S.style].name} · ${ENVS[S.env].name} · תדר מנוע מקסימלי משוער ~<span class="mono">${R.maxHz}</span>Hz</p></div></div>
+      <div class="result-head">
+        <div class="gauge"><span class="label">סליידר ג׳יירו</span><div class="val">${(R.g/100).toFixed(2)}</div><div class="bar"><i style="width:${gPct}%"></i></div></div>
+        <div class="gauge"><span class="label">סליידר D-term</span><div class="val">${(R.dt/100).toFixed(2)}</div><div class="bar"><i style="width:${dPct}%"></i></div></div>
+        <div class="gauge"><span class="label">RPM פילטר</span><div class="val" style="font-size:1.2rem;padding-top:6px">${R.rpm?`פעיל · ${R.rpm.harm} הרמוניות`:'כבוי'}</div><span class="muted small">נוטש דינמי: ${R.notch.count}${R.rpm?'':' (מפצה)'}</span></div>
+      </div>
+      <p class="small muted">ערך גבוה מ-1.00 = פחות סינון, תגובה חדה, מנועים חמים יותר. ערך נמוך = יותר סינון, טיסה חלקה, קצת עיכוב.</p>
+      <h3>למה הערכים האלה</h3>
+      <ul class="why">${R.why.map(w=>`<li><span class="d ${w.t}">${w.v}</span><span>${esc(w.txt)}</span></li>`).join('')}</ul>
+    </div>
+    <div class="card stack">
+      <h3>הערכים המלאים</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>פילטר</th>${d.fc?'<th class="v">כרגע</th>':''}<th class="v">מומלץ</th></tr></thead>
+        <tbody>
+          <tr><td class="n">Gyro LPF1<div class="desc">מחליק רעש כללי בחיישן. דינמי לפי גז.</div></td>${d.fc?`<td class="v was">${F.gyro_lpf1_dyn?F.gyro_lpf1_dyn.join('–'):'–'}</td>`:''}<td class="v">${R.f.gMin}–${R.f.gMax} Hz</td></tr>
+          <tr><td class="n">Gyro LPF2<div class="desc">שכבת הגנה שנייה מרעש בתדר גבוה.</div></td>${d.fc?`<td class="v was">${was(F.gyro_lpf2)}</td>`:''}<td class="v">${R.f.g2} Hz</td></tr>
+          <tr><td class="n">D-term LPF1<div class="desc">מגן על ה-D, שמגביר רעש. משפיע הכי הרבה על חום מנועים.</div></td>${d.fc?`<td class="v was">${F.dterm_lpf1_dyn?F.dterm_lpf1_dyn.join('–'):'–'}</td>`:''}<td class="v">${R.f.dMin}–${R.f.dMax} Hz</td></tr>
+          <tr><td class="n">D-term LPF2<div class="desc">סינון נוסף ל-D.</div></td>${d.fc?`<td class="v was">${was(F.dterm_lpf2)}</td>`:''}<td class="v">${R.f.d2} Hz</td></tr>
+          <tr><td class="n">Dynamic Notch<div class="desc">מוצא ומוחק רעשי מסגרת ורזוננס.</div></td>${d.fc?`<td class="v was">${F.dyn_notch_min_hz!==undefined?`${was(F.dyn_notch_count)}× ${F.dyn_notch_min_hz}–${was(F.dyn_notch_max_hz)}`:'–'}</td>`:''}<td class="v">${R.notch.count}× Q${R.notch.q} · ${R.notch.min}–${R.notch.max} Hz</td></tr>
+          <tr><td class="n">RPM Filter<div class="desc">מוחק בדיוק את תדר המנועים, בזמן אמת.</div></td>${d.fc?`<td class="v was">${F.rpm_filter_harmonics!==undefined?F.rpm_filter_harmonics+'H':'–'}</td>`:''}<td class="v">${R.rpm?`${R.rpm.harm}H · min ${R.rpm.min} · Q${R.rpm.q}`:'OFF'}</td></tr>
+          ${R.rpm&&fwGE(d.fw,4.5)?`<tr><td class="n">RPM Weights<div class="desc">${d.blades===3?'במדחף 3 להבים ההרמוניה השנייה חלשה, אז לא מבזבזים עליה סינון.':d.blades===2?'במדחף 2 להבים רוב הרעש בשתי ההרמוניות הראשונות.':'מדחף רב-להבים: כל ההרמוניות פעילות.'}</div></td>${d.fc?'<td class="v was">–</td>':''}<td class="v">${R.rpm.weights}</td></tr>`:''}
+        </tbody>
+      </table></div>
+    </div>
+    <div class="card stack">
+      <div class="cli-bar"><h3>להדבקה ב-Betaflight CLI</h3>
+        <div class="seg" style="min-width:220px"><button data-act="out" data-k="cli" aria-pressed="${S.out==='cli'}">ערכים מלאים</button><button data-act="out" data-k="slider" aria-pressed="${S.out==='slider'}">סליידרים</button></div></div>
+      <pre class="cli" id="cliPre">${hiCli(cli)}</pre>
+      ${NATIVE&&CONN.state==='on'?`<button class="btn primary block" data-act="applyTune">החל על הרחפן</button><button class="btn block" data-act="copy" data-src="tune">העתק פקודות</button>`:`<button class="btn primary block" data-act="copy" data-src="tune">העתק פקודות</button>`}
+      ${!d.bidir?`<div class="note"><b>שדרוג מומלץ:</b> הפעלת DShot דו-כיווני (ESC עם BLHeli_32, Bluejay או AM32) תאפשר RPM פילטר. אז אפשר להוריד סינון ג׳יירו ולקבל רחפן חד יותר עם מנועים קרירים.</div>`:''}
+    </div>
+    ${afterPaste()}
+  </section>`;
+}
+function afterPaste(){
+  return `<div class="card stack"><h3>אחרי ההדבקה</h3><ol class="steps">
+    <li>חבר את הרחפן (USB במחשב, או SpeedyBee / Betaflight App בטלפון), פתח את לשונית CLI, הדבק ולחץ Enter. הבקר יאתחל אחרי <span class="code-inline">save</span>.</li>
+    <li>פתח מחדש את הקונפיגורטור: הערכים החדשים יופיעו בלשונית PID Tuning ובסליידרים.</li>
+    <li>טיסת בדיקה של 30–60 שניות עם בלאקבוקס פעיל. נחת ובדוק חום מנועים.</li>
+    <li>טען את הלוג החדש בלשונית "בלאקבוקס" כדי לראות אם השתפר.</li></ol></div>`;
+}
+
+/* ---------- PID ---------- */
+function vPid(){
+  const d=cur(); if(!d) return noDrone();
+  if(!S.pidSl || S.pidSl._id!==d.id) S.pidSl={...(d.sliders||STYLES[S.style].pid||DEF_SL), _id:d.id};
+  const s=S.pidSl, base=d.sliders||DEF_SL;
+  const P=pidFromSliders(s);
+  const cur0=d.fc&&d.fc.pids;
+  const dLabel=fwGE(d.fw,2025)?['D','D max']:['D min','D (max)'];
+  return `<section class="view">
+    <div class="stack"><span class="label">רחפן</span>${dronePicker()}</div>
+    <div class="section-head"><div><h2>כיול PID</h2><p>אותם סליידרים כמו ב-Betaflight. מזיזים, רואים את הערכים, ומעתיקים לרחפן.</p></div></div>
+    <div class="card stack">
+      <span class="label">נקודת התחלה</span>
+      <div class="picker">
+        ${d.sliders?`<button class="pill" data-act="slfrom" data-k="drone">מה שיש ברחפן</button>`:''}
+        ${Object.entries(STYLES).map(([k,v])=>`<button class="pill" data-act="slfrom" data-k="${k}">${v.name}</button>`).join('')}
+        <button class="pill" data-act="slfrom" data-k="default">ברירת מחדל</button>
+        ${d.lastBB?`<button class="pill" data-act="slfrom" data-k="bb">לפי הבלאקבוקס</button>`:''}
+        ${d.lastAI&&d.lastAI.data&&d.lastAI.data.pid_sliders?`<button class="pill" data-act="slfrom" data-k="ai">לפי ה-AI</button>`:''}
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card sliders">
+        ${SLIDERS.map(([k,he,en,desc])=>`<div class="sl ${Math.abs(s[k]-(base[k]??1))>0.001?'changed':''}"><label for="sl_${k}">${he} <small>${en} · ${desc}</small></label><output id="o_${k}">${s[k].toFixed(2)}</output>
+          <input type="range" id="sl_${k}" data-sl="${k}" min="0" max="2" step="0.05" value="${s[k]}"><div class="ends"><span>0</span><span>1.00</span><span>2.00</span></div></div>`).join('')}
+      </div>
+      <div class="stack" style="min-width:0">
+        <div class="card stack">
+          <h3>הערכים שיתקבלו</h3>
+          <div class="tbl-wrap"><table id="pidTbl">${pidTable(P,cur0,dLabel)}</table></div>
+          <p class="hint">Betaflight מחשב את הערכים הסופיים מהסליידרים, כך שייתכן הבדל קטן בעיגול.</p>
+          ${s.master>1.3||s.d>1.4?`<div class="note"><b>שים לב:</b> ערכים גבוהים מחממים מנועים. בדוק חום אחרי כל טיסה.</div>`:''}
+        </div>
+        <div class="card stack">
+          <h3>להדבקה ב-CLI</h3>
+          <pre class="cli" id="pidPre">${hiCli(cliPid(d,s))}</pre>
+          ${NATIVE&&CONN.state==='on'?`<button class="btn primary block" data-act="applyPid">החל על הרחפן</button><button class="btn block" data-act="pidcopy">העתק פקודות</button>`:`<button class="btn primary block" data-act="pidcopy">העתק פקודות</button>`}
+          <button class="btn block" data-act="pidsave">שמור כהגדרות הרחפן</button>
+        </div>
+      </div>
+    </div>
+    ${afterPaste()}
+  </section>`;
+}
+function pidTable(P,cur0,dLabel){
+  const nm=['רול','פיץ׳','יאו'];
+  const cell=(v,c)=>`<td class="v">${v}${c!==undefined&&c!==null&&c!==v?`<div class="hint">היה ${c}</div>`:''}</td>`;
+  return `<thead><tr><th>ציר</th><th class="v">P</th><th class="v">I</th><th class="v">${dLabel[0]}</th><th class="v">${dLabel[1]}</th><th class="v">FF</th></tr></thead><tbody>${P.map((p,a)=>`<tr><td class="n">${nm[a]}</td>${cell(p.P,cur0&&cur0[a].P)}${cell(p.I,cur0&&cur0[a].I)}${cell(p.D,cur0&&cur0[a].D)}${cell(p.DM,cur0&&cur0[a].DM)}${cell(p.F,cur0&&cur0[a].F)}</tr>`).join('')}</tbody>`;
+}
+
+/* ---------- field ---------- */
+function vField(){
+  const d=cur(); if(!d) return noDrone();
+  const base=compute(d,S.style,S.env,[]), R=compute(d,S.style,S.env,S.syms);
+  const hasSym=S.syms.length>0, diffs=[];
+  const cmp=(name,a,b,u='')=>{if(String(a)!==String(b)) diffs.push(`<div><span>${name}</span><span class="mono ltr">${a}${u} → ${b}${u}</span></div>`)};
+  if(hasSym){
+    cmp('סליידר ג׳יירו',(base.g/100).toFixed(2),(R.g/100).toFixed(2)); cmp('סליידר D-term',(base.dt/100).toFixed(2),(R.dt/100).toFixed(2));
+    cmp('Gyro LPF1 min',base.f.gMin,R.f.gMin,' Hz'); cmp('D-term LPF1 min',base.f.dMin,R.f.dMin,' Hz');
+    cmp('נוטשים דינמיים',base.notch.count,R.notch.count); cmp('Notch max',base.notch.max,R.notch.max,' Hz'); cmp('Notch Q',base.notch.q,R.notch.q);
+    if(base.rpm) cmp('RPM Q',base.rpm.q,R.rpm.q);
+  }
+  const tips=[], s=R.sym;
+  if(s.crash||s.noise) tips.push('החלף מדחפים, סובב כל מנוע ביד וחפש חיכוך או פעמון עקום. רעש מכני לא נפתר בפילטרים.');
+  if(s.jello) tips.push('בדוק איזון מדחפים, ברגי מסגרת ומעמד המצלמה. ג׳לו הוא בדרך כלל בעיה מכנית.');
+  if(s.hot) tips.push('אם המנועים עדיין חמים אחרי השינוי, הורד את "שיכוך" ב-0.1 בלשונית PID.');
+  if(s.propwash && s.hot) tips.push('פרופ-ווש עם מנועים חמים: אל תוריד סינון. נסה להעלות "שיכוך דינמי" או את Dynamic Idle.');
+  else if(s.propwash) tips.push(d.bidir?`הוספנו dyn_idle_min_rpm = ${R.dynIdle} כדי שהמנועים לא ייפלו לסל״ד נמוך בירידות.`:'בלי RPM פילטר יש גבול לכמה אפשר להוריד סינון. הפעלת DShot דו-כיווני היא הפתרון הכי יעיל לפרופ-ווש.');
+  if(s.punch) tips.push('הורדנו את נקודת ה-TPA כדי להחליש PID בגז גבוה. אם נשאר רעד, בדוק מדחפים פגומים.');
+  if(s.hover) tips.push('רעד בריחוף נובע גם מ-P או D גבוהים מדי. אם הסינון לא עזר, הורד "מעקב" ב-0.1.');
+  if(s.sluggish) tips.push('אם הרחפן עדיין רך, העלה "תגובת סטיק" בלשונית PID.');
+  tips.push('הכי מדויק: הפעל בלאקבוקס, טוס דקה, וטען את הלוג בלשונית "בלאקבוקס".');
+  const cli=cliFull(d,R,S.style,S.out);
+  return `<section class="view">
+    <div class="section-head"><div><h2>תיקון בשטח</h2><p>מה הרגשת בטיסה? סמן, וקבל ערכים מתוקנים ל${esc(d.name)}.</p></div></div>
+    ${dronePicker()}
+    <div class="card stack"><span class="label">לפני שנוגעים בהגדרות</span><div class="check">
+      ${['מדחפים שלמים ומאוזנים, בלי סדקים','כל הברגים במסגרת ובמנועים הדוקים','מנועים מסתובבים חלק ביד, בלי גירוד','הסוללה קשורה היטב והכבלים לא נוגעים במדחפים'].map((t,i)=>`<label><input type="checkbox" id="chk${i}"><span>${t}</span></label>`).join('')}
+    </div></div>
+    <div class="symptoms">${Object.entries(SYMPTOMS).map(([k,v])=>`<button class="sym" data-act="sym" data-k="${k}" aria-pressed="${S.syms.includes(k)}"><b>${v.name}</b><span>${v.desc}</span></button>`).join('')}</div>
+    ${hasSym?`<div class="card stack"><h3>מה משתנה</h3><p class="small muted">${STYLES[S.style].name} · ${ENVS[S.env].name}. החץ מראה מהערך הנוכחי לערך החדש.</p>
+      <div class="diff">${diffs.join('')||'<div><span>בלי שינוי בפילטרים. ראה המלצות למטה.</span></div>'}</div>
+      <h3>מה עוד לעשות</h3><ul class="steps">${tips.map(t=>`<li>${t}</li>`).join('')}</ul>
+      <pre class="cli" id="fieldPre">${hiCli(cli)}</pre>
+      <div class="row">${NATIVE&&CONN.state==='on'?`<button class="btn primary" data-act="applyField" style="flex:1">החל על הרחפן</button><button class="btn" data-act="copy" data-src="field">העתק</button>`:`<button class="btn primary" data-act="copy" data-src="field" style="flex:1">העתק פקודות</button>`}<button class="btn" data-act="clearsym">נקה</button></div>
+      <p class="small muted">בשטח בלי מחשב: מדביקים את הפקודות דרך SpeedyBee App או Betaflight App בטלפון.</p></div>`
+    :`<div class="card empty">סמן תסמין אחד או יותר כדי לקבל תיקון.</div>`}
+  </section>`;
+}
+
+/* ---------- learn ---------- */
+function vLearn(){
+  const items=[
+    ['למה בכלל צריך פילטרים?',`<p>הג׳יירו מודד כל רעידה ברחפן: מנועים, מדחפים, מסגרת. ה-PID מנסה "לתקן" גם את הרעש הזה, וזה מחמם מנועים וגורם לרעד. פילטר מסנן את הרעש ומשאיר את התנועה האמיתית.</p><p>המחיר: כל פילטר מוסיף עיכוב קטן. יותר סינון = טיסה חלקה ומנועים קרירים, אבל תגובה איטית ויותר פרופ-ווש.</p>`],
+    ['איך מקליטים בלאקבוקס טוב',`<p>בלשונית Blackbox בקונפיגורטור: קצב הקלטה 2kHz לפחות (<span class="code-inline">blackbox_sample_rate</span>), ו-Debug mode = <span class="code-inline">GYRO_SCALED</span> אם רוצים לראות ג׳יירו לפני פילטר.</p><p>טיסה טובה לניתוח: דקה של פריסטייל רגיל עם הרבה תנועות סטיק חדות (פליפים, רולים, עצירות), כמה פאנצ׳ים לפול-גז, וקצת ריחוף.</p>`],
+    ['איך לקרוא את הגרפים',`<p><b>רעש לפי תדר:</b> שיאים חדים = רעידה בתדר קבוע. מתחת ל-50Hz זו התנועה שלך. מעל 100Hz זה רעש.</p><p><b>רעש לפי גז:</b> קו אלכסוני שזז עם הגז = מנועים. קו אנכי = מסגרת.</p><p><b>תגובת צעד:</b> כמה מהר ובאיזה דיוק הרחפן מבצע פקודה. קפיצה מעל 1.0 = אוברשוט (חסר שיכוך). עלייה איטית = חסר מעקב.</p>`],
+    ['RPM פילטר: הכלי הכי חזק',`<p>עם DShot דו-כיווני, ה-ESC שולח לבקר את מהירות כל מנוע. הבקר יודע בדיוק באיזה תדר המנוע רועש ומוחק רק אותו.</p><p>צריך ESC שתומך (BLHeli_32, Bluejay, AM32) ומספר קטבים נכון (<span class="code-inline">motor_poles</span>).</p>`],
+    ['הסליידרים של PID',`<p><b>שיכוך (D):</b> בולם. מעט מדי = קפיצות ופרופ-ווש. יותר מדי = מנועים חמים.</p><p><b>מעקב (P&I):</b> כמה חזק הרחפן נצמד לפקודה. יותר מדי = רעד מהיר.</p><p><b>תגובת סטיק (FF):</b> תגובה מיידית בלי לחכות לשגיאה. גבוה למירוץ, נמוך לצילום.</p><p>משנים סליידר אחד בכל פעם, בצעדים של 0.05–0.1, ובודקים בלאקבוקס.</p>`],
+    ['בטיחות',`<p>תמיד להוריד מדחפים כשמחוברים למחשב. טיסת הבדיקה הראשונה אחרי שינוי תהיה קצרה ובמקום פתוח. אם הרחפן מתנהג מוזר בהמראה, נטרל מיד.</p><p>ההמלצות כאן, כולל של ה-AI, הן נקודת התחלה. הבדיקה בשטח קובעת.</p>`]
+  ];
+  return `<section class="view">
+    <div class="section-head"><div><h2>מדריך</h2><p>הידע שעליו בנויות ההמלצות, בשפה פשוטה.</p></div><button class="btn sm" data-act="closelearn">חזרה</button></div>
+    <div class="stack">${items.map(([t,b],i)=>`<details class="learn" ${i===0?'open':''}><summary>${t}</summary><div class="body">${b}</div></details>`).join('')}</div>
+  </section>`;
+}
+
+/* ================= events ================= */
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab'); if(!b) return; S.tab=b.dataset.tab; S.learn=false; S.editing=null; save(); render(); window.scrollTo(0,0)});
+$('#learnBtn').addEventListener('click',()=>{S.learn=!S.learn; render(); window.scrollTo(0,0)});
+const main=$('#main');
+main.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]'); if(!el) return;
+  const a=el.dataset.act, id=el.dataset.id, k=el.dataset.k;
+  switch(a){
+    case 'pick': S.sel=id; S.syms=[]; S.pidSl=null; break;
+    case 'tuneit': e.stopPropagation(); S.sel=id; S.tab='tune'; S.pidSl=null; break;
+    case 'edit': e.stopPropagation(); S.editing={...S.drones.find(x=>x.id===id)}; break;
+    case 'new': S.tab='garage'; S.learn=false; S.editing={id:null,name:'',prop:5,blades:3,stator:'2207',kv:1950,cells:6,frame:'open',bidir:true,poles:14,fw:'4.5',weight:650,cond:'new',soft:true}; break;
+    case 'cancel': S.editing=null; break;
+    case 'delask': $('#delConfirm').hidden=false; return;
+    case 'delno': $('#delConfirm').hidden=true; return;
+    case 'del': S.drones=S.drones.filter(x=>x.id!==S.editing.id); if(S.sel===S.editing.id) S.sel=S.drones[0]?S.drones[0].id:null; S.editing=null; toast('נמחק'); break;
+    case 'style': S.style=k; break;
+    case 'env': S.env=k; break;
+    case 'out': S.out=k; break;
+    case 'sym': S.syms=S.syms.includes(k)?S.syms.filter(x=>x!==k):[...S.syms,k]; break;
+    case 'clearsym': S.syms=[]; break;
+    case 'closelearn': S.learn=false; break;
+    case 'copy': { const d=cur(); const bbx=S.useBB&&d.lastBB&&el.dataset.src==='tune'?bbRules(d.lastBB.summary,d).fExtra:null; const R=compute(d,S.style,S.env,el.dataset.src==='field'?S.syms:[],bbx); copy(cliFull(d,R,S.style,S.out), el.dataset.src==='field'?'#fieldPre':'#cliPre'); return; }
+    case 'export': { const t=JSON.stringify(S.drones.filter(d=>!d.sample).map(({sample,...r})=>r)); const pre=$('#exportPre'); pre.textContent=t; pre.hidden=false; copy(t,'#exportPre'); return; }
+    case 'importshow': $('#importBox').hidden=false; return;
+    case 'import': {
+      try{const arr=JSON.parse($('#importTxt').value); if(!Array.isArray(arr)) throw 0; let n=0;
+        arr.forEach(x=>{ if(x&&x.name&&x.kv){ x.id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); x.sample=false; S.drones.push(x); n++; }});
+        toast(`נוספו ${n} רחפנים`);}catch(err){toast('הגיבוי לא תקין. העתק אותו שוב מהמכשיר השני'); return;}
+      break;
+    }
+    case 'bblog': decodeIdx(+el.dataset.i); return;
+    case 'bbaxis': S.bbAxis=k; drawBBCharts(); document.querySelectorAll('[data-act=bbaxis]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k)); return;
+    case 'bb2filters': S.useBB=true; S.tab='tune'; toast('הניתוח שולב בהמלצת הפילטרים'); break;
+    case 'bb2pid': { const d=cur(); const R=bbRules(d.lastBB.summary,d); const base={...(d.sliders||STYLES[S.style].pid)}; Object.entries(R.sl).forEach(([kk,v])=>base[kk]=clamp(+(base[kk]+v).toFixed(2),0,2)); S.pidSl={...base,_id:d.id}; S.tab='pid'; toast('הסליידרים עודכנו לפי הניתוח'); break; }
+    case 'diff': {
+      const t=$('#diffTxt').value; const fc=fcFromDiff(t);
+      if(!fc){ toast('לא מצאתי שורות set. העתק את כל הפלט של diff all'); return; }
+      const d=cur(); applyFcToDrone(d,fc); d.sample=false; save(); toast(`נקראו ${Object.keys(fc.raw).length} הגדרות`); break;
+    }
+    case 'ai': runAI(); return;
+    case 'aistop': if(aiCtl) aiCtl.abort(); return;
+    case 'aicopy': { const x=S.ai&&S.ai.data; if(x&&x.cli) copy(x.cli.join('\n'),'#aiPre'); return; }
+    case 'ai2pid': { const d=cur(), x=S.ai.data.pid_sliders; const sl={...DEF_SL}; Object.keys(DEF_SL).forEach(kk=>{ if(x[kk]!==undefined&&!isNaN(+x[kk])) sl[kk]=clamp(+x[kk],0,2); }); S.pidSl={...sl,_id:d.id}; S.tab='pid'; toast('הסליידרים עודכנו לפי ה-AI'); break; }
+    case 'slfrom': {
+      const d=cur(); let sl;
+      if(k==='drone') sl=d.sliders; else if(k==='default') sl=DEF_SL; else if(k==='ai') sl=Object.fromEntries(Object.keys(DEF_SL).map(kk=>[kk,clamp(+(d.lastAI.data.pid_sliders[kk]??1),0,2)]));
+      else if(k==='bb'){ const R=bbRules(d.lastBB.summary,d); sl={...(d.sliders||STYLES[S.style].pid)}; Object.entries(R.sl).forEach(([kk,v])=>sl[kk]=clamp(+(sl[kk]+v).toFixed(2),0,2)); }
+      else sl=STYLES[k].pid;
+      S.pidSl={...DEF_SL,...sl,_id:d.id}; break;
+    }
+    case 'pidcopy': copy(cliPid(cur(),S.pidSl),'#pidPre'); return;
+    case 'connect': connectFC(); return;
+    case 'undoask': S.undoAsk=true; break;
+    case 'coachfb': coachStart('feedback', S.mission||'freestyle'); return;
+    case 'coachswitch': coachStart('switch'); return;
+    case 'coachpick': COACH.m=k; COACH.step='ask'; break;
+    case 'coachans': COACH.ans[el.dataset.q]=+k; break;
+    case 'coachprob': COACH.probs[k]=!COACH.probs[k]; break;
+    case 'coachgo': coachGo(); return;
+    case 'coachclose': COACH.step=null; break;
+    case 'precheck': presetsCheck(true); return;
+    case 'updcheck': UPD.err=null; updCheck(true); return;
+    case 'updgo': updStart(); return;
+    case 'kbopen': S.kbOpen=true; S.kbSym=null; break;
+    case 'kbclose': S.kbOpen=false; S.kbSym=null; break;
+    case 'kbsym': S.kbSym=k; break;
+    case 'kbback': S.kbSym=null; break;
+    case 'kbcheck': kbCheck(true); return;
+    case 'kbfix': kbApply(); return;
+    case 'updlater': UPD.skip=+UPD.info.versionCode; store.set('updSkip',UPD.skip); break;
+    case 'preapply': { const p=(PRE.idx||[]).find(x=>x.f===k); if(p) applyPreset(p); return; }
+    case 'undono': S.undoAsk=false; break;
+    case 'undo': S.undoAsk=false; restoreBackup(+el.dataset.i); return;
+    case 'obdone': S.obSeen=true; store.set('obSeen',true); break;
+    case 'bleopen': BLE.open=true; BLE.err=null; BLE.list=[]; window.AndroidFC.bleScan(); break;
+    case 'blescan': BLE.err=null; window.AndroidFC.bleScan(); break;
+    case 'bleclose': BLE.open=false; window.AndroidFC.bleStop(); break;
+    case 'bleconnect': CONN.state='connecting'; CONN.err=null; window.AndroidFC.bleConnect(id); break;
+    case 'telem': runTelemetry(); return;
+    case 'remotestart': case 'remoterefresh': REMOTE.info=JSON.parse(window.AndroidFC.remoteStart()); if(!REMOTE.info.running) toast('לא הצלחתי להפעיל את השרת'); break;
+    case 'remotestop': window.AndroidFC.remoteStop(); REMOTE.info=null; break;
+    case 'cfgread': readAllConfig(); return;
+    case 'osdprof': OSD.prof=+k; OSD.sel=null; OSD.makeActive=false; break;
+    case 'osdpreset': osdApplyPreset(k); toast('התבנית הוחלה. גרור לכוונון ושמור'); break;
+    case 'osdfix': { const f=osdSuggest()[+k]; if(f&&f.fix) f.fix(); break; }
+    case 'osdhide': if(OSD.sel){ OSD.edit.els[OSD.sel].vis[OSD.prof]=false; OSD.sel=null; } break;
+    case 'osdreset': OSD.edit=null; break;
+    case 'osdapply': { const lines=osdLines(); const m=CFG.data.master; const changes=lines.map(l=>{ const mm=l.match(/^set (\S+) = (.*)$/); return {k:mm[1], from:m[mm[1]], to:mm[2]}; }); applyRawPlan(lines, changes, 'OSD'); return; }
+    case 'profact': { const i=+k, C=CFG.data; applyRawPlan([`profile ${i}`,`rateprofile ${i}`],[{k:'פרופיל PID פעיל',from:C.active+1,to:i+1},{k:'פרופיל ריית פעיל',from:C.activeRate+1,to:i+1}],'החלפת פרופיל פעיל'); return; }
+    case 'profapply': { const P=profilePlan(); applyRawPlan(P.lines, P.changes, 'פרופילים'); return; }
+    case 'bidir': { const c=$('#bdBat'); if(!c||!c.checked){ toast('סמן שהסוללה מחוברת ושהמדחפים הוסרו'); return; } bidirWizard(); return; }
+    case 'mtest': { const c=$('#mtProps'); if(!c||!c.checked){ toast('קודם להסיר מדחפים ולסמן'); return; } motorTest(); return; }
+    case 'mtstop': MT.abort=true; if(CONN.link) CONN.link.setMotors(new Array(8).fill(1000)).catch(()=>{}); return;
+    case 'fwok': { const d=cur(); d.fwJump=false; save(); break; }
+    case 'expert': S.expert=!S.expert; store.set('expert',S.expert); break;
+    case 'msc': (async()=>{ try{ const ok=await CONN.link.rebootToMSC(); if(!ok){ toast('כרטיס ה-SD לא מוכן'); return; } S.tab='bb'; S.mscNote=true; render(); }catch(e){ toast(e.message); } })(); return;
+    case 'autotune': autoTune(); return;
+    case 'wzapply': wzApply(); return;
+    case 'wzclose': WIZ.run=null; break;
+    case 'readcfg': quickRead(); return;
+    case 'showbk': S.showBk=!S.showBk; break;
+    case 'restoreask': S.restoreI=+el.dataset.i; break;
+    case 'restoreno': S.restoreI=undefined; break;
+    case 'restore': restoreBackup(S.restoreI); return;
+    case 'savekey': { const v=($('#apiKey')||{}).value||''; if(!/^sk-ant-/.test(v.trim())){ toast('המפתח צריך להתחיל ב-sk-ant-'); return; } window.AndroidFC.setApiKey(v.trim()); toast('המפתח נשמר בטלפון'); break; }
+    case 'delkey': window.AndroidFC.setApiKey(''); toast('המפתח נמחק'); break;
+    case 'dlbb': dlbbRun(); return;
+    case 'applyTune': { const d=cur(); const bbx=S.useBB&&d.lastBB?bbRules(d.lastBB.summary,d).fExtra:null; applyLinesDirect(cliFull(d,compute(d,S.style,S.env,[],bbx),S.style,S.out).split('\n'),'פילטרים: '+STYLES[S.style].name); return; }
+    case 'applyPid': applyLinesDirect(cliPid(cur(),S.pidSl).split('\n'),'סליידרי PID'); return;
+    case 'applyField': { const d=cur(); applyLinesDirect(cliFull(d,compute(d,S.style,S.env,S.syms),S.style,S.out).split('\n'),'תיקון בשטח'); return; }
+    case 'applyAI': { const x=S.ai&&S.ai.data; if(x&&x.cli) applyLinesDirect(x.cli,'המלצת AI'); return; }
+    case 'pidsave': { const d=cur(); const {_id,...sl}=S.pidSl; d.sliders=sl; d.sample=false; toast('נשמר. אחרי ההדבקה ב-CLI זה מה שיהיה ברחפן'); break; }
+    default: return;
+  }
+  save(); render();
+});
+main.addEventListener('input',e=>{
+  if(e.target.id==='osdFilter'){ OSD.filter=e.target.value; const pos=e.target.selectionStart; render(); const f=$('#osdFilter'); if(f){ f.focus(); f.setSelectionRange(pos,pos); } return; }
+  const k=e.target.dataset&&e.target.dataset.sl; if(!k) return;
+  const d=cur(); S.pidSl[k]=+e.target.value; $('#o_'+k).textContent=(+e.target.value).toFixed(2);
+  e.target.closest('.sl').classList.toggle('changed',Math.abs(S.pidSl[k]-((d.sliders||DEF_SL)[k]??1))>0.001);
+  const dLabel=fwGE(d.fw,2025)?['D','D max']:['D min','D (max)'];
+  $('#pidTbl').innerHTML=pidTable(pidFromSliders(S.pidSl),d.fc&&d.fc.pids,dLabel);
+  $('#pidPre').innerHTML=hiCli(cliPid(d,S.pidSl));
+});
+main.addEventListener('change',e=>{
+  if(e.target.id==='bbFile' && e.target.files[0]) loadFile(e.target.files[0]);
+  if(e.target.id==='useBB'){ S.useBB=e.target.checked; render(); }
+  if(e.target.id==='aiAsk') S.aiAsk=e.target.value;
+  if(e.target.dataset&&e.target.dataset.osdvis){ const el=OSD.edit.els[e.target.dataset.osdvis]; el.vis[OSD.prof]=e.target.checked; if(e.target.checked&&OSD.edit.canvas&&(el.x>=OSD.edit.canvas.cols||el.y>=OSD.edit.canvas.rows)){ el.x=1; el.y=1; } render(); }
+  if(e.target.id==='osdName'){ OSD.edit.names[OSD.prof]=e.target.value; setTimeout(render,0); }
+  if(e.target.id==='osdActive'){ OSD.makeActive=e.target.checked; render(); }
+  if(e.target.dataset&&e.target.dataset.passign!==undefined){ PROF.assign[+e.target.dataset.passign]=e.target.value; render(); }
+});
+main.addEventListener('dragover',e=>{const dr=e.target.closest('#drop'); if(dr){e.preventDefault(); dr.classList.add('over');}});
+main.addEventListener('dragleave',e=>{const dr=e.target.closest('#drop'); if(dr) dr.classList.remove('over');});
+main.addEventListener('drop',e=>{const dr=e.target.closest('#drop'); if(!dr) return; e.preventDefault(); dr.classList.remove('over'); const f=e.dataTransfer.files[0]; if(f) loadFile(f);});
+main.addEventListener('keydown',e=>{const el=e.target.closest('.drone[data-act]'); if(el&&(e.key==='Enter'||e.key===' ')&&e.target===el){e.preventDefault(); el.click();}});
+main.addEventListener('submit',e=>{
+  if(e.target.id!=='droneForm') return; e.preventDefault();
+  const v=id=>document.getElementById(id).value, d=S.editing;
+  Object.assign(d,{name:v('f_name').trim(), prop:parseFloat(v('f_prop')), blades:+v('f_blades'), stator:v('f_stator').trim(), kv:+v('f_kv')||1950, cells:+v('f_cells'),
+    weight:+v('f_weight')||null, frame:v('f_frame'), cond:v('f_cond'), fw:v('f_fw'), poles:+v('f_poles'), bidir:document.getElementById('f_bidir').checked, soft:document.getElementById('f_soft').checked, sample:false, needsSpecs:false});
+  if(!d.id){ d.id='d'+Date.now().toString(36); S.drones.push(d); } else { const i=S.drones.findIndex(x=>x.id===d.id); S.drones[i]=d; }
+  S.sel=d.id; S.editing=null; S.tab=NATIVE?'garage':'bb'; save(); render(); toast('נשמר. עכשיו אפשר לטעון בלאקבוקס או לכייל'); window.scrollTo(0,0);
+});
+let rt; window.addEventListener('resize',()=>{clearTimeout(rt); rt=setTimeout(()=>{ if(S.tab==='bb'&&!S.learn) drawBBCharts(); },200)});
+if(NATIVE){ S.tab='garage'; }
+render();
+if(NATIVE) setTimeout(()=>{ try{ if(window.AndroidFC.hasDevice()) connectFC(); }catch(e){} },400);
+if(NATIVE) setTimeout(()=>presetsCheck(false),3000);
+if(NATIVE) setTimeout(()=>updCheck(false),5000);
+if(NATIVE) setTimeout(()=>kbCheck(false),7000);
+window.__FP={S,loadFile,render,CONN,WIZ,compute,cliFull,cliPid,diffChanges,cleanLines,bbRules,fcFromDiff,fcFromHeaders,pidFromSliders,STYLES,ENVS,SAMPLE,PROPS};
+})();
+</script>
